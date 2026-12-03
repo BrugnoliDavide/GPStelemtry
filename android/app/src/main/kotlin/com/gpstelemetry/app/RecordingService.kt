@@ -105,6 +105,8 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
     @Volatile private var benchmark: Sectors.Benchmark? = null
     /** Note vocali del tracciato: lette quando ci si passa (null se nessuna o voce spenta). */
     private var notes: com.gpstelemetry.core.NoteTrigger? = null
+    /** Dashboard sull'orologio (null se disattivata). */
+    private var watch: WatchBridge? = null
 
     /** Vero mentre una sessione è in registrazione. */
     val isRecording: Boolean get() = running
@@ -141,6 +143,10 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
         )
         engine = TimingEngine(t, engineListener)
         setupVoice(t)
+        loadBenchmark(t)
+        if (Settings.watchDashboard(this)) {
+            watch = WatchBridge(this, session!!.id, t).also { it.open(engine!!, benchmark) }
+        }
 
         startForeground(NOTIF_ID, buildNotification())
 
@@ -191,6 +197,7 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
                 eng.feed(fix)
                 notes?.feed(fix.lat, fix.lon)?.forEach { voice?.speak(it.text) }
                 listener?.onFix(fix, eng)
+                watch?.update(eng, benchmark, fix.speed)
             }
         }
     }
@@ -206,9 +213,18 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
         if (!Settings.voiceEnabled(this)) return
         voice = VoiceCoach.shared(this).also { it.prepare() }
         notes = t.notes.takeIf { it.isNotEmpty() && Settings.voiceNotes(this) }?.let { com.gpstelemetry.core.NoteTrigger(it.toList()) }
+    }
+
+    /** Record e medie del tracciato (prima del giro, in background): per la voce e l'orologio. */
+    private fun loadBenchmark(t: Track) {
         val appCtx = applicationContext
-        // Record e medie del tracciato (prima del giro, in background).
-        Thread({ benchmark = TrackStore.benchmark(appCtx, t) }, "voice-benchmark").start()
+        Thread({ benchmark = TrackStore.benchmark(appCtx, t) }, "benchmark").start()
+    }
+
+    /** Evento di gara: l'orologio si aggiorna subito. */
+    private fun pushToWatch() {
+        val eng = engine ?: return
+        watch?.update(eng, benchmark, session?.samples?.lastOrNull()?.speed, force = true)
     }
 
     /** Legge il settore appena concluso (le neutralizzazioni non hanno tempo). */
@@ -229,11 +245,13 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
             voice?.speak(Speech.START)
             session?.status = SessionStatus.RUNNING
             listener?.onRaceEvent("start", null)
+            pushToWatch()
         }
 
         override fun onSplit(split: SplitTime, index: Int) {
             engine?.let { announceSector(it, null) }
             listener?.onRaceEvent("split", split)
+            pushToWatch()
         }
 
         override fun onFinish(t: Long, elapsedMs: Long) {
@@ -245,20 +263,24 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
 
         override fun onOffTrackEnter(t: Long, episodes: Int) {
             listener?.onRaceEvent("offtrack-enter", null)
+            pushToWatch()
         }
 
         override fun onOffTrackExit(t: Long, totalMs: Long) {
             listener?.onRaceEvent("offtrack-exit", null)
+            pushToWatch()
         }
 
         override fun onNeutralEnter(t: Long, sectorIndex: Int) {
             voice?.speak(Speech.NEUTRAL_ENTER)
             listener?.onRaceEvent("neutral-enter", null)
+            pushToWatch()
         }
 
         override fun onNeutralExit(t: Long, durationMs: Long) {
             voice?.speak(Speech.NEUTRAL_EXIT)
             listener?.onRaceEvent("neutral-exit", null)
+            pushToWatch()
         }
     }
 
@@ -326,6 +348,7 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
         sess.result = result
         sess.status = if (finished) SessionStatus.FINISHED else SessionStatus.ABORTED
         TrackStore.saveSession(this, sess)
+        closeWatch(eng, stopped = !finished)
         listener?.onSessionSaved(finished)
         // Classifica della community (se il tracciato è collegato e l'invio automatico è attivo).
         if (finished) ResultPublisher.autoSubmit(this, sess.id)
@@ -333,6 +356,15 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
         teardown()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /** Ultimo stato all'orologio (tempo finale o interruzione), poi chiude il collegamento. */
+    private fun closeWatch(eng: TimingEngine, stopped: Boolean) {
+        watch?.let {
+            it.update(eng, benchmark, null, force = true, stopped = stopped)
+            it.close()
+        }
+        watch = null
     }
 
     private fun teardown() {
@@ -353,6 +385,7 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
                     sess.result = eng.summary()
                     sess.status = SessionStatus.ABORTED
                     TrackStore.saveSession(this, sess)
+                    closeWatch(eng, stopped = true)
                 }
             }
             teardown()

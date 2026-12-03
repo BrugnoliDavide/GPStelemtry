@@ -107,6 +107,9 @@
         <item quantity="one">%1$d nota</item>
         <item quantity="other">%1$d note</item>
     </plurals>
+    <string name="settings_watch">Smartwatch</string>
+    <string name="settings_watch_dashboard">Dashboard sull’orologio</string>
+    <string name="settings_watch_dashboard_hint">Con uno smartwatch Wear OS accoppiato e l’app GPS Telemetry installata, quando parte il cronometro si apre sull’orologio una dashboard con tempo, settori, distacco dal record, velocità e battito.</string>
     <string name="settings_voice_notes">Leggi le note del tracciato</string>
     <string name="settings_voice_notes_hint">Le note vocali messe nell’editor (es. “frena al cartello”) vengono lette quando passi dal loro punto.</string>
     <string name="editor_hint_neutral_entry">Tocca il punto di INGRESSO della neutralizzazione: da lì il tempo si ferma.</string>

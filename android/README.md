@@ -10,7 +10,7 @@ per la registrazione della **frequenza cardiaca** durante l'attività.
 |---|---|
 | `core` | Libreria Kotlin pura condivisa: modelli, geodesia, **motore di cronometraggio**, GPX, JSON. Compilabile e testata su JVM (`./gradlew :core:test`). |
 | `app` | App telefono (minSdk 26): mappe OSM (osmdroid), editor tracciati, cronometro con servizio in foreground, sessioni ed esportazioni. |
-| `wear` | App orologio (minSdk 30 / Wear OS 3): misura HR con Health Services e la invia al telefono via Data Layer. |
+| `wear` | App orologio (minSdk 30 / Wear OS 3): dashboard del cronometro che si apre da sola quando parte una sessione sul telefono, e battito (Health Services) inviato al telefono via Data Layer. |
 
 ## Funzionalità (app telefono)
 
@@ -173,15 +173,40 @@ per la registrazione della **frequenza cardiaca** durante l'attività.
   nelle estensioni Garmin — formato generico importabile in **Insta360
   Studio**), CSV (GPS / moto / cuore) e JSON integrale.
 
-## Frequenza cardiaca dallo smartwatch
+## Smartwatch Wear OS: dashboard e battito
 
 1. Installare il modulo `wear` sull'orologio (stesso `applicationId` e stessa
    firma dell'app telefono: **requisito del Data Layer**).
-2. Aprire l'app sull'orologio e premere **Avvia cuore** (richiede il permesso
-   sensori al primo avvio).
-3. I campioni (1 Hz) arrivano al telefono sul percorso `/gpstelemetry/hr` e
-   vengono associati alla sessione in corso; compaiono in tempo reale nella
-   schermata cronometro e nel GPX esportato (`<gpxtpx:hr>`).
+2. Aprire l'app sull'orologio una volta: chiede i permessi dei sensori
+   (battito) e delle notifiche.
+3. Quando parte il cronometro sul telefono, la **dashboard si apre da sola
+   sull'orologio** (`RemoteActivityHelper`, indirizzo `gpstelemetry://dashboard`).
+   Se il sistema non la porta in primo piano, compare una notifica a tutto
+   schermo che la apre con un tocco.
+
+La dashboard è pensata per il quadrante rotondo:
+
+- **anello dei settori** sul bordo, come la barra del telefono: viola record,
+  verde sotto la media, rosso sopra, giallo neutralizzazione; il settore in
+  corso si riempie rispetto alla sua media;
+- **tempo** grande (giallo e fermo nelle neutralizzazioni, nel colore
+  dell'esito a fine giro), stato (pronto al via, settore 2 / 3,
+  neutralizzazione, fuori pista, nuovo record);
+- **distacco dal record** dell'ultimo settore e, all'arrivo, del giro;
+- **velocità** (nelle unità scelte sul telefono) e **battito**.
+
+Il telefono invia lo stato (`/gpstelemetry/live`, JSON di
+`core/WatchLink.kt`) circa una volta al secondo e a ogni evento; l'orologio
+fa avanzare il cronometro da solo tra un messaggio e l'altro. Con il
+telefono irraggiungibile per più di 5 s la dashboard lo segnala. Lo schermo
+resta acceso durante la sessione; a fine giro il sensore cardiaco si spegne
+dopo un minuto. Si disattiva da Profilo → Smartwatch → **Dashboard
+sull'orologio**.
+
+Il battito (1 Hz) arriva al telefono sul percorso `/gpstelemetry/hr`, viene
+associato alla sessione in corso e compare nella schermata cronometro e nel
+GPX esportato (`<gpxtpx:hr>`). La dashboard lo misura da sola; senza
+sessione si può misurare dalla schermata iniziale (**Avvia cuore**).
 
 Nota: su orologi Samsung il sensore è esposto tramite Health Services, lo
 stesso usato dall'app; non serve alcuna integrazione Samsung specifica.
@@ -196,6 +221,7 @@ cd android
 ./gradlew :wear:assembleDebug    # APK orologio
 ./gradlew :core:test             # test del motore (eseguibili ovunque, senza SDK)
 ./gradlew :app:testDebugUnitTest # rendering delle schermate su JVM (Robolectric)
+./gradlew :wear:testDebugUnitTest # dashboard dell'orologio (quadrante rotondo 454 px)
 ```
 
 `:app:testDebugUnitTest` disegna le schermate principali (elenco in tema

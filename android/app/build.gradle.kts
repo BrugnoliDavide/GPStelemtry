@@ -86,6 +86,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.3.0")
     // Data Layer: ricezione frequenza cardiaca dallo smartwatch Wear OS
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
+    // Apertura della dashboard sull'orologio quando parte il cronometro.
+    implementation("androidx.wear:wear-remote-interactions:1.0.0")
     // Voce al pilota neurale (Piper) e decompressione del modello vocale (.tar.bz2)
     implementation(files(sherpaAar))
     implementation("org.apache.commons:commons-compress:1.26.2")

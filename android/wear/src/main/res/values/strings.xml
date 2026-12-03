@@ -3,9 +3,29 @@
     <string name="app_name">GPS Telemetry</string>
     <string name="start_hr">▶ Avvia cuore</string>
     <string name="stop_hr">■ Ferma</string>
+    <string name="open_dashboard">Dashboard</string>
     <string name="idle">In attesa</string>
     <string name="measuring">Misurazione…</string>
     <string name="sending">Invio al telefono</string>
     <string name="no_permission">Permesso sensori negato</string>
     <string name="unavailable">Sensore non disponibile</string>
+    <string name="main_hint">La dashboard si apre da sola quando parte il cronometro sul telefono.</string>
+
+    <!-- Dashboard -->
+    <string name="notif_channel">Sessione in corso</string>
+    <string name="notif_started">Cronometro avviato · tocca per la dashboard</string>
+    <string name="dash_waiting_phone">IN ATTESA DEL TELEFONO</string>
+    <string name="dash_armed">PRONTO AL VIA</string>
+    <string name="dash_running">IN CORSO</string>
+    <string name="dash_sector">SETTORE %1$d / %2$d</string>
+    <string name="dash_neutral">NEUTRALIZZAZIONE</string>
+    <string name="dash_off_track">FUORI PISTA</string>
+    <string name="dash_finished">GIRO CONCLUSO</string>
+    <string name="dash_record">NUOVO RECORD</string>
+    <string name="dash_stopped">INTERROTTA</string>
+    <string name="dash_lap">Giro</string>
+    <string name="dash_first">record</string>
+    <string name="dash_best">Record %1$s</string>
+    <string name="dash_phone_lost">Telefono non raggiungibile</string>
+    <string name="dash_hr_tap">♥ attiva</string>
 </resources>

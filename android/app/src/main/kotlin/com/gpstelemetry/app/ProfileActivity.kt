@@ -102,6 +102,10 @@ class ProfileActivity : AppCompatActivity() {
         setupTheme()
         setupUnits()
         setupVoice()
+        findViewById<MaterialSwitch>(R.id.swWatchDashboard).apply {
+            isChecked = Settings.watchDashboard(this@ProfileActivity)
+            setOnCheckedChangeListener { _, c -> Settings.setWatchDashboard(this@ProfileActivity, c) }
+        }
         setupDefaultVehicle()
         setupUpcomingSettings()
         setupFriends()

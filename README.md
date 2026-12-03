@@ -8,8 +8,9 @@ qualsiasi altro software che importi tracce GPS).
 ## Versioni
 
 - **[`android/`](android/README.md)** — **app nativa Android** (consigliata) con
-  companion app **Wear OS** (Samsung Galaxy Watch 4+, Pixel Watch, ...) per la
-  registrazione della **frequenza cardiaca**, editor dei tracciati con punti
+  companion app **Wear OS** (Samsung Galaxy Watch 4+, Pixel Watch, ...) con
+  **dashboard del cronometro** che si apre da sola sull'orologio quando parte
+  una sessione e registrazione della **frequenza cardiaca**, editor dei tracciati con punti
   trascinabili (partenza, traguardo, parziali) e registrazione in background.
 - **[`editor/`](editor/index.html)** — **editor web dei tracciati** per PC e
   tablet (vedi sotto): si prepara il tracciato sulla mappa satellitare e lo si

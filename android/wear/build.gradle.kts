@@ -31,9 +31,18 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // Rendering della dashboard su JVM (Robolectric), come per l'app telefono.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
+    // Protocollo con il telefono (WatchLink) e formati dei tempi.
+    implementation(project(":core"))
     implementation("androidx.core:core-ktx:1.13.1")
     // Health Services: frequenza cardiaca dal sensore dell'orologio
     implementation("androidx.health:health-services-client:1.0.0-rc02")
@@ -42,4 +51,8 @@ dependencies {
     implementation("com.google.guava:guava:31.1-android")
     // Data Layer: invio dei campioni al telefono
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }

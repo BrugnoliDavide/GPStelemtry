@@ -422,6 +422,32 @@
                     android:layout_marginTop="8dp" />
             </LinearLayout>
 
+            <!-- Smartwatch Wear OS -->
+            <LinearLayout
+                style="@style/Section.Glass"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_watch" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swWatchDashboard"
+                    style="@style/Switch.Setting"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_watch_dashboard" />
+
+                <TextView
+                    style="@style/Text.SettingHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_watch_dashboard_hint" />
+            </LinearLayout>
+
             <!-- Veicolo predefinito (attivo) -->
             <LinearLayout
                 style="@style/Section.Glass"

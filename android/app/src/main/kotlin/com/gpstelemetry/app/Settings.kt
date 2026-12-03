@@ -66,6 +66,10 @@ object Settings {
     fun voiceNotes(ctx: Context) = prefs(ctx).getBoolean("voiceNotes", true)
     fun setVoiceNotes(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("voiceNotes", v).apply()
 
+    /** Apre la dashboard sullo smartwatch Wear OS quando parte il cronometro. */
+    fun watchDashboard(ctx: Context) = prefs(ctx).getBoolean("watchDashboard", true)
+    fun setWatchDashboard(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("watchDashboard", v).apply()
+
     /** Motore della voce: neurale (Piper, da scaricare) o sintesi di sistema. */
     enum class VoiceEngine { NEURAL, SYSTEM }
 
