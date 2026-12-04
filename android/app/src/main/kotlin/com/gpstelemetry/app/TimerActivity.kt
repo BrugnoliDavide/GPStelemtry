@@ -40,6 +40,7 @@ import com.gpstelemetry.core.Neutral
 import com.gpstelemetry.core.Sectors
 import com.gpstelemetry.core.SessionStatus
 import com.gpstelemetry.core.SplitTime
+import com.gpstelemetry.core.TimeReference
 import com.gpstelemetry.core.TimingEngine
 import com.gpstelemetry.core.Track
 import java.util.Locale
@@ -79,6 +80,10 @@ class TimerActivity : AppCompatActivity(), RecordingService.Listener {
     private var trackId: String? = null
     private var track: Track? = null
     private var benchmark = Sectors.Benchmark.empty(1)
+    /** Tempi della community (riferimento "community" o "entrambi" nelle impostazioni). */
+    private var community: Sectors.Benchmark? = null
+    private var timeRef = TimeReference.Mode.PERSONAL
+    private val refs get() = TimeReference.Refs(timeRef, benchmark, community)
     private var phase = Phase.IDLE
     private val splits = mutableListOf<SplitTime>()
     private var finalMs: Long? = null
@@ -373,13 +378,16 @@ class TimerActivity : AppCompatActivity(), RecordingService.Listener {
             if (mask.getOrElse(i) { false }) {
                 SectorBarView.Sector(label = short[i], neutral = true, done = d != null)
             } else {
+                val j = d?.let { refs.sector(i, it) }
                 SectorBarView.Sector(
                     label = sectorLabel(i, n, names, short),
                     timeMs = d,
-                    rating = d?.let { Sectors.rate(it, benchmark.sectors.getOrNull(i)) },
+                    rating = j?.rating,
+                    communityRating = j?.communityRating,
                 )
             }
         }
+        tmSectors.split = refs.effective == TimeReference.Mode.BOTH
         tmSectors.setSectors(list)
         if (phase == Phase.RUNNING) updateCurrentSectorProgress() else tmSectors.setCurrent(-1, 0f)
     }
@@ -397,7 +405,7 @@ class TimerActivity : AppCompatActivity(), RecordingService.Listener {
         val eng = service?.engine ?: return tmSectors.setCurrent(cur, 0f)
         if (neutralMask().getOrElse(cur) { false }) return tmSectors.setCurrent(cur, 0f)
         val inSector = eng.elapsedMs() - (splits.lastOrNull()?.elapsed ?: 0L)
-        val avg = benchmark.sectors.getOrNull(cur)?.avg
+        val avg = refs.primary.sectors.getOrNull(cur)?.avg
         val progress = if (avg != null && avg > 0) inSector.toFloat() / avg else 0f
         tmSectors.setCurrent(cur, progress)
     }
@@ -406,11 +414,11 @@ class TimerActivity : AppCompatActivity(), RecordingService.Listener {
         when (phase) {
             Phase.FINISHED -> {
                 val ms = finalMs ?: 0
-                val rating = Sectors.rate(ms, benchmark.lap)
+                val j = refs.lap(ms)
                 tmClock.text = Fmt.time(ms)
-                tmClock.setTextColor(TrackShape.ratingColor(this, rating))
-                tmDelta.text = lapDeltaText(ms)
-                tmDelta.setTextColor(TrackShape.ratingColor(this, rating))
+                tmClock.setTextColor(TrackShape.ratingColor(this, j.rating))
+                tmDelta.setTextColor(TrackShape.ratingColor(this, j.rating))
+                tmDelta.text = if (j.mode == TimeReference.Mode.BOTH) bothDeltas(null, j) else lapDeltaText(ms, j)
             }
             Phase.RUNNING -> {
                 // Nella neutralizzazione il cronometro (fermo) è giallo.
@@ -420,30 +428,68 @@ class TimerActivity : AppCompatActivity(), RecordingService.Listener {
                 val mask = neutralMask()
                 val i = done.indices.lastOrNull { !mask.getOrElse(it) { false } } ?: -1
                 if (i >= 0) {
-                    val ref = benchmark.sectors.getOrNull(i)
-                    val d = done[i]
-                    tmDelta.text = Neutral.sectorLabels(mask)[i] + "  " + (Sectors.deltaToBest(d, ref)?.let { signed(it) }
-                        ?: getString(R.string.record))
-                    tmDelta.setTextColor(TrackShape.ratingColor(this, Sectors.rate(d, ref)))
+                    val j = refs.sector(i, done[i])
+                    val label = Neutral.sectorLabels(mask)[i]
+                    tmDelta.setTextColor(TrackShape.ratingColor(this, j.rating))
+                    tmDelta.text = if (j.mode == TimeReference.Mode.BOTH) bothDeltas(label, j)
+                    else label + "  " + (j.delta?.let { signed(it) + communityTag(j) } ?: getString(R.string.record))
                 } else {
-                    tmDelta.text = benchmark.lap?.let { getString(R.string.best_fmt, Fmt.time(it.best)) } ?: ""
+                    tmDelta.text = bestText()
                     tmDelta.setTextColor(color(R.color.text_secondary))
                 }
             }
             else -> {
                 tmClock.text = Fmt.time(if (phase == Phase.STOPPED) finalMs ?: 0 else 0)
                 tmClock.setTextColor(color(R.color.text_primary))
-                tmDelta.text = benchmark.lap?.let { getString(R.string.best_fmt, Fmt.time(it.best)) } ?: ""
+                tmDelta.text = bestText()
                 tmDelta.setTextColor(color(R.color.sector_best))
             }
         }
     }
 
-    private fun lapDeltaText(ms: Long): String {
-        val ref = benchmark.lap ?: return getString(R.string.first_record)
-        val delta = ms - ref.best
-        return if (delta < 0) "${getString(R.string.record)}  ${signed(delta)}"
-        else getString(R.string.delta_best_fmt, signed(delta))
+    private fun lapDeltaText(ms: Long, j: TimeReference.Judgement): String {
+        val delta = j.delta ?: return getString(R.string.first_record)
+        val community = j.mode == TimeReference.Mode.COMMUNITY
+        return if (delta < 0) "${getString(if (community) R.string.ref_community_record else R.string.record)}  ${signed(delta)}"
+        else getString(if (community) R.string.delta_community_fmt else R.string.delta_best_fmt, signed(delta))
+    }
+
+    /** Con il riferimento "community" il distacco dice da chi è. */
+    private fun communityTag(j: TimeReference.Judgement) =
+        if (j.mode == TimeReference.Mode.COMMUNITY) " " + getString(R.string.ref_tag_community) else ""
+
+    /** Record mostrato prima del via: il proprio, o quello della community (con "entrambi" tutti e due). */
+    private fun bestText(): CharSequence {
+        val r = refs
+        val mine = benchmark.lap?.let { getString(R.string.best_fmt, Fmt.time(it.best)) }
+        val theirs = community?.lap?.let { getString(R.string.ref_community_best_fmt, Fmt.time(it.best)) }
+        return when (r.effective) {
+            TimeReference.Mode.PERSONAL -> mine ?: ""
+            TimeReference.Mode.COMMUNITY -> theirs ?: ""
+            TimeReference.Mode.BOTH -> listOfNotNull(mine, theirs).joinToString("  ·  ")
+        }
+    }
+
+    /**
+     * Riferimento "entrambi": due distacchi, ognuno del suo colore
+     * ("S2  −0.42 tuo  ·  +1.00 community"). Se il tempo batte sia il
+     * proprio record sia quello della community: "Primo tempo in assoluto".
+     */
+    private fun bothDeltas(label: String?, j: TimeReference.Judgement): CharSequence {
+        val head = label?.let { "$it  " } ?: ""
+        if (j.absoluteBest) return head + getString(R.string.ref_absolute_best)
+        val out = android.text.SpannableStringBuilder(head)
+        fun part(text: String, rating: Sectors.Rating?) {
+            val start = out.length
+            out.append(text)
+            out.setSpan(android.text.style.ForegroundColorSpan(TrackShape.ratingColor(this, rating)), start, out.length, 0)
+        }
+        part(j.delta?.let { signed(it) + " " + getString(R.string.ref_tag_mine) } ?: getString(R.string.ref_first_mine), j.rating)
+        j.communityDelta?.let {
+            out.append("  ·  ")
+            part(signed(it) + " " + getString(R.string.ref_tag_community), j.communityRating)
+        }
+        return out
     }
 
     private fun signed(ms: Long): String {
@@ -514,6 +560,21 @@ class TimerActivity : AppCompatActivity(), RecordingService.Listener {
         val t = track ?: return
         benchmark = Sectors.Benchmark.empty(Sectors.count(t.splits.size))
         val appCtx = applicationContext
+        // Riferimento dei tempi scelto nelle impostazioni (solo cronometro dal vivo).
+        timeRef = Settings.timeReference(this)
+        community = if (timeRef == TimeReference.Mode.PERSONAL) null else CommunityTimes.cached(this, t)
+        if (timeRef != TimeReference.Mode.PERSONAL) {
+            CommunityTimes.load(this, t) { b ->
+                runOnUiThread {
+                    if (isDestroyed || b == null) return@runOnUiThread
+                    // Durante un giro i riferimenti restano quelli di inizio giro.
+                    if (phase != Phase.FINISHED) {
+                        community = b
+                        render()
+                    }
+                }
+            }
+        }
         thread(name = "benchmark") {
             val b = TrackStore.benchmark(appCtx, t)
             runOnUiThread {

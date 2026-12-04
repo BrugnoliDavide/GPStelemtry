@@ -25,6 +25,7 @@ import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.gpstelemetry.core.TimeReference
 import com.gpstelemetry.core.Feed
 import com.gpstelemetry.core.Nickname
 import com.gpstelemetry.core.NicknameCheck
@@ -110,6 +111,7 @@ class ProfileActivity : AppCompatActivity() {
         findViewById<View>(R.id.rowWatchTracks).setOnClickListener {
             startActivity(android.content.Intent(this, WatchTracksActivity::class.java))
         }
+        setupTimeReference()
         setupDefaultVehicle()
         setupUpcomingSettings()
         setupNotifications()
@@ -337,6 +339,33 @@ class ProfileActivity : AppCompatActivity() {
             if (!checked) return@addOnButtonCheckedListener
             Settings.setUnits(this, if (id == R.id.unitsImperial) UnitSystem.IMPERIAL else UnitSystem.METRIC)
             updateUnitsExample()
+        }
+    }
+
+    /** Riferimento dei tempi del cronometro dal vivo (personali, community, entrambi). */
+    private fun setupTimeReference() {
+        val group = findViewById<MaterialButtonToggleGroup>(R.id.timeRefGroup)
+        val ids = mapOf(
+            TimeReference.Mode.PERSONAL to R.id.timeRefPersonal,
+            TimeReference.Mode.COMMUNITY to R.id.timeRefCommunity,
+            TimeReference.Mode.BOTH to R.id.timeRefBoth,
+        )
+        val hint = findViewById<TextView>(R.id.timeRefHint)
+        fun show(m: TimeReference.Mode) {
+            hint.text = getString(when (m) {
+                TimeReference.Mode.PERSONAL -> R.string.settings_timeref_personal_hint
+                TimeReference.Mode.COMMUNITY -> R.string.settings_timeref_community_hint
+                TimeReference.Mode.BOTH -> R.string.settings_timeref_both_hint
+            })
+        }
+        val current = Settings.timeReference(this)
+        group.check(ids.getValue(current))
+        show(current)
+        group.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            val m = ids.entries.first { it.value == id }.key
+            Settings.setTimeReference(this, m)
+            show(m)
         }
     }
 

@@ -20,6 +20,8 @@ import com.gpstelemetry.core.Sectors
  *  - verde  = meglio della media;
  *  - rosso  = peggio della media.
  * Il settore in corso mostra l'avanzamento rispetto al suo tempo medio.
+ * Con [split] (riferimento "entrambi") ogni settore concluso è diviso:
+ * sopra il colore rispetto ai tempi personali, sotto rispetto alla community.
  * Sotto ogni segmento: nome e tempo del settore.
  *
  * Le NEUTRALIZZAZIONI sono segmenti larghi un quarto di un settore normale:
@@ -39,6 +41,8 @@ class SectorBarView @JvmOverloads constructor(
         val neutral: Boolean = false,
         /** Neutralizzazione già attraversata (colorata in giallo). */
         val done: Boolean = false,
+        /** Valutazione rispetto alla community (metà inferiore, con [split]). */
+        val communityRating: Sectors.Rating? = null,
     )
 
     companion object {
@@ -77,6 +81,16 @@ class SectorBarView @JvmOverloads constructor(
     var barHeightDp = 14f
         set(value) { field = value; requestLayout(); invalidate() }
 
+    /**
+     * Riferimento "entrambi": ogni settore è diviso in due metà sovrapposte,
+     * sopra il colore rispetto ai tempi personali e sotto quello rispetto
+     * alla community. La barra è un po' più alta per far leggere le due metà.
+     */
+    var split = false
+        set(value) { field = value; requestLayout(); invalidate() }
+
+    private fun barHeight() = barHeightDp * density * (if (split) 1.6f else 1f)
+
     /** Dimensione del testo del tempo di settore (sp). */
     var timeTextSp = 15f
         set(value) { field = value; requestLayout(); invalidate() }
@@ -97,7 +111,7 @@ class SectorBarView @JvmOverloads constructor(
     private fun timeSize() = sp(timeTextSp)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val h = (barHeightDp * density + 6 * density + labelSize() * 1.3f + timeSize() * 1.25f).toInt() +
+        val h = (barHeight() + 6 * density + labelSize() * 1.3f + timeSize() * 1.25f).toInt() +
             paddingTop + paddingBottom
         setMeasuredDimension(
             resolveSize(suggestedMinimumWidth, widthMeasureSpec),
@@ -113,8 +127,8 @@ class SectorBarView @JvmOverloads constructor(
         val weights = sectors.map { if (it.neutral) NEUTRAL_WEIGHT else 1f }
         val unit = total / weights.sum()
         val top = paddingTop.toFloat()
-        val barH = barHeightDp * density
-        val radius = barH / 2
+        val barH = barHeight()
+        val radius = minOf(barH / 2, barHeightDp * density / 2)
 
         labelPaint.textSize = labelSize()
         timePaint.textSize = timeSize()
@@ -149,7 +163,21 @@ class SectorBarView @JvmOverloads constructor(
                 continue
             }
 
-            if (s.rating != null || s.timeMs != null) {
+            if (split && (s.rating != null || s.timeMs != null)) {
+                // Sopra: tempi personali. Sotto: community (grigio se non c'è un suo tempo).
+                val mid = rect.centerY()
+                val g = 1.5f * density
+                canvas.save()
+                canvas.clipRect(rect.left, rect.top, rect.right, mid - g / 2)
+                fill.color = TrackShape.ratingColor(context, s.rating)
+                canvas.drawRoundRect(rect, radius, radius, fill)
+                canvas.restore()
+                canvas.save()
+                canvas.clipRect(rect.left, mid + g / 2, rect.right, rect.bottom)
+                fill.color = s.communityRating?.let { TrackShape.ratingColor(context, it) } ?: pendingColor
+                canvas.drawRoundRect(rect, radius, radius, fill)
+                canvas.restore()
+            } else if (s.rating != null || s.timeMs != null) {
                 fill.color = TrackShape.ratingColor(context, s.rating)
                 canvas.drawRoundRect(rect, radius, radius, fill)
             } else if (i == current) {

@@ -53,16 +53,48 @@ object Speech {
     }
 
     /** Confronto con il record: "Settore viola! 4 decimi meglio del record." */
-    private fun comparison(timeMs: Long, ref: Sectors.Stat?, purpleWord: String): String {
-        if (ref == null) return "Primo tempo."
-        val delta = timeMs - ref.best
+    private fun comparison(timeMs: Long, ref: Sectors.Stat?, purpleWord: String): String =
+        comparison(ref?.let { timeMs - it.best }, purpleWord, "del record", "Primo tempo.")
+
+    private fun comparison(delta: Long?, purpleWord: String?, whose: String, first: String): String {
+        if (delta == null) return first
         val tenths = (abs(delta) / 100.0).roundToLong()
         return when {
-            tenths == 0L -> "Pari al record."
-            delta < 0 -> "$purpleWord ${gap(delta)} meglio del record."
-            else -> "${gap(delta)} più lento del record."
+            tenths == 0L -> "Pari ${whose.replaceFirst("del ", "al ")}."
+            delta < 0 -> (purpleWord?.let { "$it " } ?: "") + "${gap(delta)} meglio $whose."
+            else -> "${gap(delta)} più lento $whose."
         }
     }
+
+    /**
+     * Confronto secondo il riferimento scelto nelle impostazioni
+     * ([TimeReference]): con la community si dice "del record della
+     * community", con entrambi si leggono i due distacchi, e se il tempo
+     * batte sia il proprio record sia quello della community si dice
+     * "Primo tempo in assoluto!".
+     */
+    fun comparison(j: TimeReference.Judgement, purpleWord: String): String = when (j.mode) {
+        TimeReference.Mode.PERSONAL -> comparison(j.delta, purpleWord, "del record", "Primo tempo.")
+        TimeReference.Mode.COMMUNITY -> comparison(j.delta, purpleWord, "del record della community", "Primo tempo.")
+        TimeReference.Mode.BOTH -> when {
+            j.absoluteBest -> "Primo tempo in assoluto! ${gap(j.communityDelta!!)} meglio del record della community."
+            else -> {
+                val mine = comparison(j.delta, purpleWord, "del tuo record", "Primo tempo personale.")
+                val theirs = j.communityDelta?.let { comparison(it, null, "del record della community", "") }
+                if (theirs.isNullOrEmpty()) mine else "$mine $theirs"
+            }
+        }
+    }
+
+    /** Settore concluso, confrontato con il riferimento scelto. */
+    fun sector(number: Int, name: String?, timeMs: Long, j: TimeReference.Judgement): String {
+        val head = if (name.isNullOrBlank()) "Settore $number" else "Settore $number, ${name.trim()},"
+        return "$head completato in ${time(timeMs)}. ${comparison(j, "Settore viola!")}"
+    }
+
+    /** Giro concluso, confrontato con il riferimento scelto. */
+    fun lap(timeMs: Long, j: TimeReference.Judgement): String =
+        "Giro completato in ${time(timeMs)}. ${comparison(j, "Nuovo record!")}"
 
     /**
      * Settore concluso. [number] è il numero del settore cronometrato

@@ -2,6 +2,7 @@ package com.gpstelemetry.app
 
 import android.content.Context
 import com.gpstelemetry.core.Feed
+import com.gpstelemetry.core.TimeReference
 
 /**
  * Impostazioni dell'app (oltre a tema e profilo community).
@@ -34,6 +35,14 @@ object Settings {
     fun units(ctx: Context): UnitSystem = runCatching {
         UnitSystem.valueOf(prefs(ctx).getString("units", null) ?: UnitSystem.METRIC.name)
     }.getOrDefault(UnitSystem.METRIC)
+
+    /** Riferimento dei tempi per il cronometro dal vivo: personali, community o entrambi. */
+    fun timeReference(ctx: Context): TimeReference.Mode = runCatching {
+        TimeReference.Mode.valueOf(prefs(ctx).getString("timeReference", null) ?: TimeReference.Mode.PERSONAL.name)
+    }.getOrDefault(TimeReference.Mode.PERSONAL)
+
+    fun setTimeReference(ctx: Context, m: TimeReference.Mode) =
+        prefs(ctx).edit().putString("timeReference", m.name).apply()
 
     fun setUnits(ctx: Context, u: UnitSystem) {
         prefs(ctx).edit().putString("units", u.name).apply()

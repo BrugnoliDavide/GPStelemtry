@@ -189,6 +189,21 @@
     <string name="record">RECORD</string>
     <string name="first_record">RECORD · PRIMO GIRO</string>
     <string name="delta_best_fmt">%1$s dal record</string>
+    <!-- Riferimento dei tempi: community / entrambi -->
+    <string name="settings_timeref">Riferimento tempi</string>
+    <string name="settings_timeref_personal">Personali</string>
+    <string name="settings_timeref_community">Community</string>
+    <string name="settings_timeref_both">Entrambi</string>
+    <string name="settings_timeref_personal_hint">Durante il giro distacchi e colori dei settori (viola record, verde meglio della media, rosso peggio) sono calcolati sui tuoi giri salvati.</string>
+    <string name="settings_timeref_community_hint">Durante il giro distacchi e colori sono calcolati sulla classifica del tracciato: record e media dei tempi dei piloti. Vale per i tracciati in classifica; sugli altri si usano i tuoi tempi.</string>
+    <string name="settings_timeref_both_hint">Ogni settore è diviso in due: sopra il colore rispetto ai tuoi tempi, sotto rispetto alla community. Si vedono e si sentono due distacchi; se batti sia il tuo record sia quello della community: «Primo tempo in assoluto».</string>
+    <string name="delta_community_fmt">%1$s dal record community</string>
+    <string name="ref_community_record">RECORD COMMUNITY</string>
+    <string name="ref_community_best_fmt">COMMUNITY %1$s</string>
+    <string name="ref_tag_mine">tuo</string>
+    <string name="ref_tag_community">community</string>
+    <string name="ref_first_mine">primo tempo tuo</string>
+    <string name="ref_absolute_best">Primo tempo in assoluto</string>
     <string name="sector_lap">GIRO</string>
     <string name="share">CONDIVIDI</string>
     <string name="save">SALVA</string>

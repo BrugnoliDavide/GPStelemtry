@@ -456,6 +456,67 @@ class ScreenshotTest {
         notificationsShot("50_profile_notifications")
     }
 
+    /** Cronometro con il riferimento dei tempi scelto e tempi della community finti. */
+    private fun timerWithRef(mode: com.gpstelemetry.core.TimeReference.Mode, phase: String, splits: Int, finalMs: Long?, name: String,
+                             community: (com.gpstelemetry.core.Sectors.Stat) -> com.gpstelemetry.core.Sectors.Stat): TimerActivity {
+        val a = timer()
+        a.inject(phase, splits, finalMs)
+        val mine = TrackStore.benchmark(ctx, track, excludeId = "live")
+        val theirs = com.gpstelemetry.core.Sectors.Benchmark(mine.sectors.map { it?.let(community) }, mine.lap?.let(community))
+        val cls = TimerActivity::class.java
+        cls.getDeclaredField("timeRef").apply { isAccessible = true }.set(a, mode)
+        cls.getDeclaredField("community").apply { isAccessible = true }.set(a, theirs)
+        cls.getDeclaredMethod("render").apply { isAccessible = true }.invoke(a)
+        shot(a, name)
+        return a
+    }
+
+    @Test
+    fun timeReferenceBoth() {
+        // Community più veloce: settori viola per te ma non per la community.
+        val a = timerWithRef(com.gpstelemetry.core.TimeReference.Mode.BOTH, "RUNNING", 2, null, "53_timeref_both_running") {
+            com.gpstelemetry.core.Sectors.Stat(it.best - 1_200, it.avg - 400, 9)
+        }
+        assertTrue(a.findViewById<SectorBarView>(R.id.tmSectors).split)
+        assertTrue(a.findViewById<TextView>(R.id.tmDelta).text.contains("community"))
+        // Community più lenta: primo tempo in assoluto.
+        val b = timerWithRef(com.gpstelemetry.core.TimeReference.Mode.BOTH, "RUNNING", 1, null, "54_timeref_both_absolute") {
+            com.gpstelemetry.core.Sectors.Stat(it.best + 5_000, it.avg + 6_000, 9)
+        }
+        assertTrue(b.findViewById<TextView>(R.id.tmDelta).text.toString().contains("Primo tempo in assoluto"))
+    }
+
+    @Test
+    fun timeReferenceCommunity() {
+        val a = timerWithRef(com.gpstelemetry.core.TimeReference.Mode.COMMUNITY, "RUNNING", 2, null, "55_timeref_community") {
+            com.gpstelemetry.core.Sectors.Stat(it.best - 800, it.avg - 300, 9)
+        }
+        assertTrue(!a.findViewById<SectorBarView>(R.id.tmSectors).split)
+        assertTrue(a.findViewById<TextView>(R.id.tmDelta).text.contains("community"))
+    }
+
+    @Test
+    fun timeReferenceSetting() {
+        Settings.setTimeReference(ctx, com.gpstelemetry.core.TimeReference.Mode.BOTH)
+        val a = Robolectric.buildActivity(ProfileActivity::class.java).setup().get()
+        idle()
+        val group = a.findViewById<View>(R.id.timeRefGroup)
+        var scroll: View = group
+        while (scroll !is android.widget.ScrollView) scroll = scroll.parent as View
+        val w = a.resources.displayMetrics.widthPixels
+        val h = a.resources.displayMetrics.heightPixels
+        a.window.decorView.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        a.window.decorView.layout(0, 0, w, h)
+        var top = 0
+        var v: View = group.parent as View
+        while (v !== scroll) { top += v.top; v = v.parent as View }
+        scroll.scrollTo(0, top - 40)
+        shot(a, "56_profile_timeref")
+        // Tocco su "Personali": salvato.
+        a.findViewById<View>(R.id.timeRefPersonal).performClick()
+        assertTrue(Settings.timeReference(ctx) == com.gpstelemetry.core.TimeReference.Mode.PERSONAL)
+    }
+
     @Test
     fun watchTracks() {
         seedCommunity()

@@ -292,6 +292,68 @@
                     android:layout_marginTop="8dp" />
             </LinearLayout>
 
+            <!-- Riferimento dei tempi del cronometro: personali, community o entrambi -->
+            <LinearLayout
+                style="@style/Section.Glass"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_timeref" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/timeRefGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/timeRefPersonal"
+                        style="@style/Button.Toggle"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:maxLines="1"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/settings_timeref_personal" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/timeRefCommunity"
+                        style="@style/Button.Toggle"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:maxLines="1"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/settings_timeref_community" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/timeRefBoth"
+                        style="@style/Button.Toggle"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:maxLines="1"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/settings_timeref_both" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <TextView
+                    android:id="@+id/timeRefHint"
+                    style="@style/Text.SettingHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+            </LinearLayout>
+
             <!-- Voce al pilota (attiva) -->
             <LinearLayout
                 style="@style/Section.Glass"

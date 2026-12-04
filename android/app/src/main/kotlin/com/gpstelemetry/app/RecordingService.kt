@@ -34,6 +34,7 @@ import com.gpstelemetry.core.SessionStatus
 import com.gpstelemetry.core.Sectors
 import com.gpstelemetry.core.Speech
 import com.gpstelemetry.core.SplitTime
+import com.gpstelemetry.core.TimeReference
 import com.gpstelemetry.core.TimingEngine
 import com.gpstelemetry.core.Track
 import java.text.SimpleDateFormat
@@ -103,6 +104,9 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
     /** Voce al pilota (null se disattivata) e record del tracciato. */
     private var voice: VoiceCoach? = null
     @Volatile private var benchmark: Sectors.Benchmark? = null
+    /** Tempi della community (riferimento "community" o "entrambi"): solo per la voce. */
+    @Volatile private var community: Sectors.Benchmark? = null
+    private var timeRef = TimeReference.Mode.PERSONAL
     /** Note vocali del tracciato: lette quando ci si passa (null se nessuna o voce spenta). */
     private var notes: com.gpstelemetry.core.NoteTrigger? = null
     /** Dashboard sull'orologio (null se disattivata). */
@@ -234,6 +238,19 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
     private fun loadBenchmark(t: Track) {
         val appCtx = applicationContext
         Thread({ benchmark = TrackStore.benchmark(appCtx, t) }, "benchmark").start()
+        // Riferimento scelto nelle impostazioni; l'orologio resta sui tempi personali.
+        community = null
+        timeRef = Settings.timeReference(this)
+        if (timeRef != TimeReference.Mode.PERSONAL) {
+            community = CommunityTimes.cached(this, t)
+            CommunityTimes.load(this, t) { b -> if (running && b != null) community = b }
+        }
+    }
+
+    /** Riferimenti per la voce secondo le impostazioni (personali se manca la community). */
+    private fun refs(): TimeReference.Refs {
+        val n = Sectors.count(track?.splits?.size ?: 0)
+        return TimeReference.Refs(timeRef, benchmark ?: Sectors.Benchmark.empty(n), community)
     }
 
     /** Evento di gara: l'orologio si aggiorna subito. */
@@ -259,8 +276,7 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
         if (i < 0 || com.gpstelemetry.core.Neutral.sectorMask(t.splits).getOrElse(i) { false }) return
         // Senza parziali l'unico "settore" è il giro: lo legge announceLap.
         if (t.splits.isEmpty()) return
-        val ref = benchmark?.sectors?.getOrNull(i)
-        v.speak(Speech.sector(Speech.sectorNumber(t.splits, i), Speech.sectorName(t.splits, i), durations[i], ref))
+        v.speak(Speech.sector(Speech.sectorNumber(t.splits, i), Speech.sectorName(t.splits, i), durations[i], refs().sector(i, durations[i])))
     }
 
     private val engineListener = object : TimingEngine.Listener {
@@ -279,7 +295,7 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
 
         override fun onFinish(t: Long, elapsedMs: Long) {
             engine?.let { announceSector(it, elapsedMs) }
-            voice?.speak(Speech.lap(elapsedMs, benchmark?.lap))
+            voice?.speak(Speech.lap(elapsedMs, refs().lap(elapsedMs)))
             listener?.onRaceEvent("finish", null)
             finalize(finished = true)
         }
