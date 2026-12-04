@@ -16,6 +16,7 @@ class GpsApp : Application() {
         Settings.applyUnits(this)
         Community.connect(this)
         LapQueue.schedule(this) // giri rimasti da inviare
+        FeedWorker.schedule(this) // notifiche della community
     }
 }
 

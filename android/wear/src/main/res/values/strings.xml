@@ -26,6 +26,8 @@
     <string name="dash_lap">Giro</string>
     <string name="dash_first">record</string>
     <string name="dash_best">Record %1$s</string>
+    <string name="dash_gps_off">GPS SPENTO</string>
+    <string name="dash_gps_off_hint">Riattiva la posizione sul telefono</string>
     <string name="dash_phone_lost">Telefono non raggiungibile</string>
     <string name="dash_hr_tap">♥ attiva</string>
 </resources>

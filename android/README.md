@@ -121,10 +121,16 @@ per la registrazione della **frequenza cardiaca** durante l'attività.
   predefinito** (categoria + modello): quando è impostato, ogni nuova
   sessione viene salvata automaticamente con quel veicolo (modificabile dal
   dettaglio della sessione), altrimenti si usa l'ultimo veicolo usato.
-  Predisposte
+  **Notifiche** scelte per tipo, ognuna con il suo canale di sistema:
+  record personale superato («marta_rc ha superato il tuo record»), nuovo
+  tracciato in zona (raggio 10/25/50/100 km dall'ultima posizione nota),
+  tracciati pubblicati dagli amici, nuovi record degli amici. Il telefono
+  controlla le novità circa ogni 15 minuti anche ad app chiusa (WorkManager,
+  `POST /users/me/feed`, niente Firebase); toccando la notifica si apre il
+  tracciato. Avviso se le notifiche sono bloccate e pulsante «Invia una
+  notifica di prova». Predisposte
   (interfaccia e preferenze pronte, attive con il server; contratto in
-  `docs/API.md`): notifiche quando qualcuno batte un tuo record e sui giri
-  degli amici, classifiche con solo il giro migliore o tutti i giri,
+  `docs/API.md`): classifiche con solo il giro migliore o tutti i giri,
   "Elimina i miei tempi" ed "Elimina profilo" (conferma riscrivendo il
   nickname).
 - **Resoconto del giro** (fine giro, dettaglio sessione, immagine):
@@ -167,6 +173,13 @@ per la registrazione della **frequenza cardiaca** durante l'attività.
   colorata per settore, tempo del giro e confronto col record, tempi dei
   settori e telemetria; si condivide con il foglio di Android o si salva in
   PNG.
+- **Avviso GPS disattivato**: con la posizione del telefono spenta compare
+  una scheda ambra con il mirino GPS barrato (nella schermata principale e nel
+  cronometro) e il pulsante **Attiva**, che apre la finestra di sistema per
+  accenderla con un tocco; sparisce da sola appena la posizione si riaccende.
+  Con il GPS spento START TRACKING non parte e chiede di attivarlo; se si
+  spegne durante una sessione lo dice la voce al pilota e lo mostra
+  l'orologio (**GPS SPENTO**).
 - Registrazione in **servizio foreground** con wake lock: continua a schermo
   spento.
 - **Esportazioni**: GPX 1.1 (con `gpxtpx:hr`, `gpxtpx:speed`, `gpxtpx:course`
@@ -194,6 +207,8 @@ La dashboard è pensata per il quadrante rotondo:
   neutralizzazione, fuori pista, nuovo record);
 - **distacco dal record** dell'ultimo settore e, all'arrivo, del giro;
 - **velocità** (nelle unità scelte sul telefono) e **battito**.
+- avviso **GPS SPENTO** se la posizione del telefono si spegne durante la
+  sessione.
 
 Il telefono invia lo stato (`/gpstelemetry/live`, JSON di
 `core/WatchLink.kt`) circa una volta al secondo e a ogni evento; l'orologio

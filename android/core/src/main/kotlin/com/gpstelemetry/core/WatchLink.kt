@@ -56,6 +56,8 @@ object WatchLink {
         val speedUnit: String,
         val neutral: Boolean,
         val offTrack: Boolean,
+        /** Posizione (GPS) del telefono spenta: il cronometro non riceve più punti. */
+        val gpsOff: Boolean = false,
     ) {
         val active: Boolean get() = phase == Phase.ARMED || phase == Phase.RUNNING
     }
@@ -74,6 +76,7 @@ object WatchLink {
         speedUnit: String,
         now: Long,
         stopped: Boolean = false,
+        gpsOff: Boolean = false,
     ): Live {
         val phase = when {
             engine.state == TimingEngine.State.FINISHED -> Phase.FINISHED
@@ -128,6 +131,7 @@ object WatchLink {
             speedUnit = speedUnit,
             neutral = engine.isNeutral && phase == Phase.RUNNING,
             offTrack = engine.isOffTrack && phase == Phase.RUNNING,
+            gpsOff = gpsOff,
         )
     }
 
@@ -179,6 +183,7 @@ object WatchLink {
         put("unit", l.speedUnit)
         put("neu", l.neutral)
         put("off", l.offTrack)
+        put("gpsOff", l.gpsOff)
     }.toString().toByteArray(Charsets.UTF_8)
 
     /** Null se il messaggio non è leggibile (versione diversa o danneggiato). */
@@ -206,6 +211,7 @@ object WatchLink {
             speedUnit = o.optString("unit", "km/h"),
             neutral = o.optBoolean("neu"),
             offTrack = o.optBoolean("off"),
+            gpsOff = o.optBoolean("gpsOff"),
         )
     }.getOrNull()
 }

@@ -106,6 +106,11 @@ class WatchLinkTest {
         assertEquals(l, WatchLink.decode(WatchLink.encode(l)))
         val bare = WatchLink.snapshot("abc", track, TimingEngine(track), null, null, "km/h", t0)
         assertEquals(bare, WatchLink.decode(WatchLink.encode(bare)))
+        val noGps = WatchLink.snapshot("abc", track, eng, bench, null, "km/h", t0 + 63_000, gpsOff = true)
+        assertTrue(WatchLink.decode(WatchLink.encode(noGps))!!.gpsOff)
+        // Messaggio di una versione precedente senza il campo: GPS considerato acceso.
+        val old = String(WatchLink.encode(l)).replace(",\"gpsOff\":false", "")
+        assertFalse(WatchLink.decode(old.toByteArray())!!.gpsOff)
         assertNull(WatchLink.decode("non json".toByteArray()))
         assertNull(WatchLink.decode("""{"v":99}""".toByteArray()))
     }

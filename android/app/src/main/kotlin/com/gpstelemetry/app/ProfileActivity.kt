@@ -25,6 +25,7 @@ import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.gpstelemetry.core.Feed
 import com.gpstelemetry.core.Nickname
 import com.gpstelemetry.core.NicknameCheck
 import com.gpstelemetry.core.ProfileVisibility
@@ -108,6 +109,7 @@ class ProfileActivity : AppCompatActivity() {
         }
         setupDefaultVehicle()
         setupUpcomingSettings()
+        setupNotifications()
         setupFriends()
         refreshHeader()
     }
@@ -364,15 +366,93 @@ class ProfileActivity : AppCompatActivity() {
         }
     }
 
+    /* ------------------------------ Notifiche ----------------------------- */
+
+    private val notifyPermission =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
+            // Rifiutato per sempre: restano le impostazioni di sistema.
+            if (!Notifier.canPost(this)) openSystemNotificationSettings()
+            refreshNotifyState()
+        }
+
+    override fun onResume() {
+        super.onResume()
+        // Di ritorno dalle impostazioni di sistema le notifiche potrebbero essere state consentite.
+        if (findViewById<View>(R.id.notifyRows) != null) refreshNotifyState()
+    }
+
+    private fun setupNotifications() {
+        val rows = findViewById<android.widget.LinearLayout>(R.id.notifyRows)
+        rows.removeAllViews()
+        val spec = listOf(
+            Triple(Feed.Type.RECORD_BEATEN, R.drawable.ic_timer, R.string.settings_notify_record to R.string.settings_notify_record_hint),
+            Triple(Feed.Type.NEARBY_TRACK, R.drawable.ic_map, R.string.settings_notify_nearby to R.string.settings_notify_nearby_hint),
+            Triple(Feed.Type.FRIEND_TRACK, R.drawable.ic_group, R.string.settings_notify_friend_tracks to R.string.settings_notify_friend_tracks_hint),
+            Triple(Feed.Type.FRIEND_RECORD, R.drawable.ic_trophy, R.string.settings_notify_friend_records to R.string.settings_notify_friend_records_hint),
+        )
+        spec.forEach { (type, icon, texts) ->
+            val row = layoutInflater.inflate(R.layout.item_notify_setting, rows, false)
+            row.findViewById<android.widget.ImageView>(R.id.notifyIcon).setImageResource(icon)
+            row.findViewById<TextView>(R.id.notifyTitle).setText(texts.first)
+            row.findViewById<TextView>(R.id.notifyHint).setText(texts.second)
+            val sw = row.findViewById<MaterialSwitch>(R.id.notifySwitch)
+            sw.isChecked = Settings.notify(this, type)
+            sw.setOnCheckedChangeListener { _, c ->
+                Settings.setNotify(this, type, c)
+                if (c && !Notifier.canPost(this)) askNotifyPermission()
+                refreshNotifyState()
+            }
+            row.setOnClickListener { sw.toggle() }
+            rows.addView(row)
+        }
+
+        val radius = findViewById<MaterialButtonToggleGroup>(R.id.notifyRadius)
+        val ids = mapOf(10 to R.id.radius10, 25 to R.id.radius25, 50 to R.id.radius50, 100 to R.id.radius100)
+        radius.check(ids[Settings.nearbyRadiusKm(this)] ?: R.id.radius25)
+        radius.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) ids.entries.firstOrNull { it.value == id }?.let { Settings.setNearbyRadiusKm(this, it.key) }
+        }
+        findViewById<View>(R.id.btnNotifyAllow).setOnClickListener { askNotifyPermission() }
+        findViewById<View>(R.id.btnNotifyTest).setOnClickListener {
+            when {
+                !Notifier.canPost(this) -> askNotifyPermission()
+                !Notifier.sample(this) -> Toast.makeText(this, R.string.settings_notify_test_none, Toast.LENGTH_SHORT).show()
+            }
+        }
+        refreshNotifyState()
+    }
+
+    /** Avvisi di stato (notifiche bloccate, profilo mancante) e raggio attivo solo per la zona. */
+    private fun refreshNotifyState() {
+        val any = Settings.notifyTypes(this).isNotEmpty()
+        findViewById<View>(R.id.notifyBlocked).visibility = if (any && !Notifier.canPost(this)) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.notifyNoAccount).visibility = if (any && Profile.account(this) == null) View.VISIBLE else View.GONE
+        val nearby = Settings.notify(this, Feed.Type.NEARBY_TRACK)
+        listOf(R.id.notifyRadiusLabel, R.id.notifyRadius).forEach { findViewById<View>(it).alpha = if (nearby) 1f else 0.45f }
+        val group = findViewById<MaterialButtonToggleGroup>(R.id.notifyRadius)
+        for (i in 0 until group.childCount) group.getChildAt(i).isEnabled = nearby
+    }
+
+    private fun askNotifyPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openSystemNotificationSettings()
+        }
+    }
+
+    private fun openSystemNotificationSettings() {
+        runCatching {
+            startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+            )
+        }
+    }
+
     private fun setupUpcomingSettings() {
-        findViewById<MaterialSwitch>(R.id.swNotifyRecord).apply {
-            isChecked = Settings.notifyRecordBeaten(this@ProfileActivity)
-            setOnCheckedChangeListener { _, c -> Settings.setNotifyRecordBeaten(this@ProfileActivity, c) }
-        }
-        findViewById<MaterialSwitch>(R.id.swNotifyFriends).apply {
-            isChecked = Settings.notifyFriendsLaps(this@ProfileActivity)
-            setOnCheckedChangeListener { _, c -> Settings.setNotifyFriendsLaps(this@ProfileActivity, c) }
-        }
         val lb = findViewById<MaterialButtonToggleGroup>(R.id.leaderboardGroup)
         lb.check(if (Settings.leaderboardMode(this) == Settings.LeaderboardMode.ALL_LAPS) R.id.lbAll else R.id.lbBest)
         lb.addOnButtonCheckedListener { _, id, checked ->

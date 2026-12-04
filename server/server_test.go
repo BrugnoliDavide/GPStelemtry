@@ -941,3 +941,77 @@ func TestNoteVocali(t *testing.T) {
 	tr["notes"] = []any{map[string]any{"lat": 45.0, "lon": 9.0, "text": strings.Repeat("x", 141)}}
 	e.expect(e.do("POST", "/v1/tracks", anna, map[string]any{"track": tr}), 400)
 }
+
+/* ------------------------------ Notifiche ----------------------------- */
+
+func TestNotizie(t *testing.T) {
+	e := newEnv(t)
+	me, anna, bruno, carla := e.user("io_rc"), e.user("anna"), e.user("bruno"), e.user("carla")
+	e.expect(e.do("PATCH", "/v1/users/me", carla, map[string]any{"visibility": "PRIVATE"}), 200)
+	uid := func(token string) string { return e.expect(e.do("GET", "/v1/users/me", token, nil), 200).obj()["userId"].(string) }
+	ua, uc := uid(anna), uid(carla)
+	pista := e.publish(me, trackJSON("Pista"))["id"].(string)
+	e.send(me, pista, 1, nil, 31000)
+
+	all := []string{"RECORD_BEATEN", "NEARBY_TRACK", "FRIEND_TRACK", "FRIEND_RECORD"}
+	feed := func(since int64, types []string) (int64, []map[string]any) {
+		body := map[string]any{"since": since, "friends": []string{ua, uc}, "lat": 45.0, "lon": 9.0, "radiusKm": 25, "types": types}
+		r := e.expect(e.do("POST", "/v1/users/me/feed", me, body), 200).obj()
+		items := []map[string]any{}
+		for _, it := range r["items"].([]any) {
+			items = append(items, it.(map[string]any))
+		}
+		return num(r["now"]), items
+	}
+	// Primo controllo: nessuna notizia arretrata, solo l'orologio del server.
+	since, items := feed(0, all)
+	if len(items) != 0 || since == 0 {
+		t.Fatalf("primo controllo: %v", items)
+	}
+
+	e.send(anna, pista, 2, nil, 30000)  // supera il mio record
+	e.send(bruno, pista, 3, nil, 35000) // più lento: niente
+	e.send(bruno, pista, 4, nil, 29500) // ora mi supera
+	e.send(carla, pista, 5, nil, 29000) // privata: mi supera senza nome
+	at := func(name string, lat float64) map[string]any {
+		tr := trackJSON(name)
+		tr["start"] = map[string]any{"lat": lat, "lon": 9.0, "heading": 90, "width": 30}
+		tr["path"] = []any{map[string]any{"lat": lat, "lon": 9.0}}
+		return tr
+	}
+	e.publish(anna, at("Nuova", 45.0005))  // amica e in zona: una sola notizia
+	e.publish(bruno, at("Vicina", 45.01))  // ~1 km
+	e.publish(bruno, at("Lontana", 46.0)) // ~111 km
+
+	_, items = feed(since, all)
+	got := []string{}
+	for _, it := range items {
+		nick := "?"
+		if d, ok := it["driver"].(map[string]any); ok {
+			nick = d["nickname"].(string)
+		}
+		got = append(got, it["type"].(string)+":"+nick+":"+it["track"].(map[string]any)["name"].(string))
+	}
+	want := "RECORD_BEATEN:anna:Pista,FRIEND_RECORD:anna:Pista,RECORD_BEATEN:bruno:Pista,RECORD_BEATEN:?:Pista," +
+		"FRIEND_TRACK:anna:Nuova,NEARBY_TRACK:bruno:Vicina"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("notizie:\n got %s\nwant %s", strings.Join(got, ","), want)
+	}
+	if num(items[0]["timeMs"]) != 30000 {
+		t.Fatalf("tempo: %v", items[0])
+	}
+	if d := num(items[5]["distanceM"]); d < 1000 || d > 1200 {
+		t.Fatalf("distanza: %d", d)
+	}
+
+	// Le notizie non si ripetono; si possono chiedere solo alcuni tipi.
+	now, again := feed(since+1_000_000, all)
+	if len(again) != 0 || now <= since {
+		t.Fatalf("ripetute: %v", again)
+	}
+	if _, only := feed(since, []string{"NEARBY_TRACK"}); len(only) != 2 { // senza amici richiesti anche "Nuova" è in zona
+		t.Fatalf("solo in zona: %v", only)
+	}
+	e.expect(e.do("POST", "/v1/users/me/feed", me, map[string]any{"since": since, "types": []string{"BOH"}}), 400)
+	e.expect(e.do("POST", "/v1/users/me/feed", "", map[string]any{"since": since}), 401)
+}

@@ -1,5 +1,6 @@
 package com.gpstelemetry.app
 
+import com.gpstelemetry.core.Feed
 import com.gpstelemetry.core.CommunityJson
 import com.gpstelemetry.core.DriverProfile
 import com.gpstelemetry.core.Friend
@@ -265,6 +266,11 @@ class HttpCommunityApi(
         val body = Friends.requestBody(friends).body()
         Friends.parseBoard(call("POST", url("tracks", publishedId, "friends"), me?.token, body).obj(), friends, me?.nickname)
     }
+
+    override fun feed(account: UserAccount, request: Feed.Request, callback: (Result<Feed.Page>) -> Unit) =
+        async(callback) {
+            Feed.parse(call("POST", url("users", "me", "feed"), account.token, Feed.body(request).body()).obj())
+        }
 
     /* ----------------------- Dati e account ------------------------------ */
 

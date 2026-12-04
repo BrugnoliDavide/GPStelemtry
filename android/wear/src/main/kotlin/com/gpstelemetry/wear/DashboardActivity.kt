@@ -100,10 +100,12 @@ class DashboardActivity : Activity() {
 
     private fun color(id: Int) = getColor(id)
 
-    private fun status(text: String, bg: Int, fg: Int) {
+    private fun status(text: String, bg: Int, fg: Int, icon: Int = 0) {
         tvStatus.text = text
         tvStatus.backgroundTintList = ColorStateList.valueOf(color(bg))
         tvStatus.setTextColor(color(fg))
+        tvStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+        tvStatus.compoundDrawableTintList = ColorStateList.valueOf(color(fg))
     }
 
     internal fun render() {
@@ -143,6 +145,9 @@ class DashboardActivity : Activity() {
             WatchLink.Phase.STOPPED -> status(getString(R.string.dash_stopped), R.color.pill, R.color.text_secondary)
         }
         if (l.neutral) tvClock.setTextColor(color(R.color.neutral))
+        // GPS del telefono spento: ha la precedenza su tutto, il tempo non avanza più bene.
+        val gpsOff = l.gpsOff && l.active
+        if (gpsOff) status(getString(R.string.dash_gps_off), R.color.warn, R.color.on_neutral, R.drawable.ic_gps_off)
 
         // Distacco: ultimo settore (o giro) rispetto al record; prima, il record del giro.
         val label = l.lastLabel
@@ -160,8 +165,9 @@ class DashboardActivity : Activity() {
         tvUnit.text = l.speedUnit
 
         val stale = LiveStore.stale(now)
-        tvHint.visibility = if (stale) View.VISIBLE else View.GONE
+        tvHint.visibility = if (stale || gpsOff) View.VISIBLE else View.GONE
         if (stale) tvHint.text = getString(R.string.dash_phone_lost)
+        else if (gpsOff) tvHint.text = getString(R.string.dash_gps_off_hint)
 
         // Schermo acceso durante la sessione; a fine giro torna normale e il
         // sensore cardiaco si spegne dopo un minuto.

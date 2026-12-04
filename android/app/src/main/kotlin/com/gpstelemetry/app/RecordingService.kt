@@ -107,6 +107,13 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
     private var notes: com.gpstelemetry.core.NoteTrigger? = null
     /** Dashboard sull'orologio (null se disattivata). */
     private var watch: WatchBridge? = null
+    /** Posizione del telefono spenta durante la sessione. */
+    @Volatile var gpsOff = false
+        private set
+    private var gpsReceiverOn = false
+    private val gpsReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = onGpsChanged()
+    }
 
     /** Vero mentre una sessione è in registrazione. */
     val isRecording: Boolean get() = running
@@ -145,7 +152,7 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
         setupVoice(t)
         loadBenchmark(t)
         if (Settings.watchDashboard(this)) {
-            watch = WatchBridge(this, session!!.id, t).also { it.open(engine!!, benchmark) }
+            watch = WatchBridge(this, session!!.id, t).also { it.open(engine!!, { benchmark }, { gpsOff }) }
         }
 
         startForeground(NOTIF_ID, buildNotification())
@@ -174,6 +181,14 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
         // Frequenza cardiaca dallo smartwatch.
         Wearable.getMessageClient(this).addListener(this)
 
+        // Posizione spenta durante la sessione: avviso a voce e sull'orologio.
+        gpsOff = !Gps.enabled(this)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, gpsReceiver, Gps.changes, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        gpsReceiverOn = true
+        if (gpsOff) pushToWatch()
+
         return START_STICKY
     }
 
@@ -197,7 +212,7 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
                 eng.feed(fix)
                 notes?.feed(fix.lat, fix.lon)?.forEach { voice?.speak(it.text) }
                 listener?.onFix(fix, eng)
-                watch?.update(eng, benchmark, fix.speed)
+                watch?.update(eng, benchmark, fix.speed, gpsOff = gpsOff)
             }
         }
     }
@@ -224,7 +239,15 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
     /** Evento di gara: l'orologio si aggiorna subito. */
     private fun pushToWatch() {
         val eng = engine ?: return
-        watch?.update(eng, benchmark, session?.samples?.lastOrNull()?.speed, force = true)
+        watch?.update(eng, benchmark, session?.samples?.lastOrNull()?.speed, force = true, gpsOff = gpsOff)
+    }
+
+    private fun onGpsChanged() {
+        val off = !Gps.enabled(this)
+        if (off == gpsOff || !running) return
+        gpsOff = off
+        voice?.speak(if (off) Speech.GPS_OFF else Speech.GPS_ON)
+        pushToWatch()
     }
 
     /** Legge il settore appena concluso (le neutralizzazioni non hanno tempo). */
@@ -368,6 +391,10 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
     }
 
     private fun teardown() {
+        if (gpsReceiverOn) {
+            runCatching { unregisterReceiver(gpsReceiver) }
+            gpsReceiverOn = false
+        }
         runCatching { fused.removeLocationUpdates(locationCallback) }
         sensorManager?.unregisterListener(this)
         sensorManager = null

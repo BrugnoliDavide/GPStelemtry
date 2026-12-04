@@ -214,3 +214,22 @@ SELECT tracciato_id, categoria,
        min(s6) AS s6, min(s7) AS s7, min(s8) AS s8, min(s9) AS s9, min(s10) AS s10
 FROM migliori_settori
 GROUP BY tracciato_id, categoria;
+
+-- ------------------------------- EVENTI ------------------------------
+-- Notizie per le notifiche: il telefono le chiede da sé ogni ~15 minuti
+-- (POST /v1/users/me/feed), quindi niente servizi push esterni.
+--   RECORD   = nuovo record personale di attore_id su un tracciato;
+--   SORPASSO = attore_id ha superato il record di destinatario_id.
+-- Righe piccole, tenute 30 giorni (le cancella l'invio dei giri).
+CREATE TABLE IF NOT EXISTS eventi (
+  id              INTEGER PRIMARY KEY,
+  tipo            TEXT    NOT NULL CHECK (tipo IN ('RECORD', 'SORPASSO')),
+  attore_id       INTEGER NOT NULL REFERENCES piloti (id) ON DELETE CASCADE,
+  destinatario_id INTEGER REFERENCES piloti (id) ON DELETE CASCADE,
+  tracciato_id    INTEGER NOT NULL REFERENCES tracciati (id) ON DELETE CASCADE,
+  tempo           INTEGER NOT NULL,
+  creato_il       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS eventi_recenti      ON eventi (creato_il);
+CREATE INDEX IF NOT EXISTS eventi_attore       ON eventi (attore_id, creato_il);
+CREATE INDEX IF NOT EXISTS eventi_destinatario ON eventi (destinatario_id, creato_il) WHERE destinatario_id IS NOT NULL;

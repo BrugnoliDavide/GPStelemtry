@@ -1,6 +1,7 @@
 package com.gpstelemetry.app
 
 import android.content.Context
+import com.gpstelemetry.core.Feed
 import com.gpstelemetry.core.CommunityJson
 import com.gpstelemetry.core.DriverProfile
 import com.gpstelemetry.core.Friend
@@ -398,6 +399,13 @@ class MockCommunityApi(
 
     // Interfaccia e contratto pronti (docs/API.md); la logica arriverà con
     // il server vero. Il mock verifica solo l'autenticazione.
+
+    // Il server di prova non genera notizie: l'orologio serve solo al cursore.
+    override fun feed(account: UserAccount, request: Feed.Request, callback: (Result<Feed.Page>) -> Unit) =
+        call(callback) {
+            auth(load(), account)
+            Feed.Page(System.currentTimeMillis(), emptyList())
+        }
 
     override fun deleteAllLaps(account: UserAccount, callback: (Result<Int>) -> Unit) =
         call(callback) {

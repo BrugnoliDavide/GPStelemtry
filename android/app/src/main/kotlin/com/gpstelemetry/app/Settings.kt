@@ -1,14 +1,13 @@
 package com.gpstelemetry.app
 
 import android.content.Context
+import com.gpstelemetry.core.Feed
 
 /**
  * Impostazioni dell'app (oltre a tema e profilo community).
  *
- * Attive oggi: [units] (unità di misura) e la voce al pilota.
- * PREDISPOSTE (salvate ma senza effetto finché il server della community
- * non è collegato): notifiche record battuto, notifiche giri degli amici,
- * modalità della classifica. Le azioni "elimina tempi" ed "elimina
+ * Attive oggi: [units] (unità di misura), la voce al pilota e le notifiche
+ * della community ([notify]). PREDISPOSTA: modalità della classifica. Le azioni "elimina tempi" ed "elimina
  * profilo" hanno l'interfaccia e il contratto API pronti
  * (CommunityApi.deleteAllLaps / deleteAccount, vedi docs/API.md).
  */
@@ -48,13 +47,31 @@ object Settings {
 
     /* ---------------------------- Notifiche ------------------------------ */
 
-    /** Avviso quando un altro pilota batte un tuo record (predisposto). */
-    fun notifyRecordBeaten(ctx: Context) = prefs(ctx).getBoolean("notifyRecordBeaten", true)
-    fun setNotifyRecordBeaten(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("notifyRecordBeaten", v).apply()
+    /**
+     * Notifiche della community, una per tipo ([Feed.Type]): le controlla
+     * [FeedWorker] circa ogni 15 minuti. Tutte attive di serie.
+     */
+    fun notify(ctx: Context, type: Feed.Type): Boolean = prefs(ctx).getBoolean(notifyKey(type), true)
 
-    /** Avviso sui nuovi giri degli amici (predisposto). */
-    fun notifyFriendsLaps(ctx: Context) = prefs(ctx).getBoolean("notifyFriendsLaps", false)
-    fun setNotifyFriendsLaps(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("notifyFriendsLaps", v).apply()
+    fun setNotify(ctx: Context, type: Feed.Type, v: Boolean) {
+        prefs(ctx).edit().putBoolean(notifyKey(type), v).apply()
+        FeedWorker.schedule(ctx)
+    }
+
+    /** Tipi di notifica attivi. */
+    fun notifyTypes(ctx: Context): Set<Feed.Type> = Feed.Type.entries.filter { notify(ctx, it) }.toSet()
+
+    private fun notifyKey(type: Feed.Type) = when (type) {
+        Feed.Type.RECORD_BEATEN -> "notifyRecordBeaten" // chiave già usata dalla versione predisposta
+        Feed.Type.NEARBY_TRACK -> "notifyNearbyTracks"
+        Feed.Type.FRIEND_TRACK -> "notifyFriendTracks"
+        Feed.Type.FRIEND_RECORD -> "notifyFriendRecords"
+    }
+
+    /** Raggio della "zona" per i nuovi tracciati (km). */
+    val NEARBY_RADII = listOf(10, 25, 50, 100)
+    fun nearbyRadiusKm(ctx: Context) = prefs(ctx).getInt("nearbyRadiusKm", 25)
+    fun setNearbyRadiusKm(ctx: Context, km: Int) = prefs(ctx).edit().putInt("nearbyRadiusKm", km).apply()
 
     /* --------------------------- Voce al pilota -------------------------- */
 

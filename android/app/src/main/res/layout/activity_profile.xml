@@ -505,58 +505,167 @@
                     android:text="@string/settings_default_vehicle_hint" />
             </LinearLayout>
 
-            <!-- Notifiche (predisposte) -->
+            <!-- Notifiche della community -->
             <LinearLayout
                 style="@style/Section.Glass"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
-                <LinearLayout
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_notifications" />
+
+                <TextView
+                    style="@style/Text.SettingHint"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="4dp"
+                    android:text="@string/settings_notify_intro" />
 
-                    <TextView
-                        style="@style/Text.Label"
+                <!-- Notifiche bloccate nel sistema -->
+                <LinearLayout
+                    android:id="@+id/notifyBlocked"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_gps_banner"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="12dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="@drawable/bg_gps_icon"
+                        android:importantForAccessibility="no"
+                        android:padding="7dp"
+                        android:src="@drawable/ic_notifications_off"
+                        app:tint="@color/on_warn" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/settings_notify_blocked"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            style="@style/Text.SettingHint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_notify_blocked_hint" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnNotifyAllow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:backgroundTint="@color/warn"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="14dp"
+                        android:text="@string/settings_notify_allow"
+                        android:textAllCaps="false"
+                        android:textColor="@color/on_warn"
+                        android:textStyle="bold"
+                        app:cornerRadius="20dp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/notifyNoAccount"
+                    style="@style/Text.SettingHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/settings_notify_no_account"
+                    android:textColor="@color/warn"
+                    android:visibility="gone" />
+
+                <!-- Una riga per tipo (riempite dal codice) -->
+                <LinearLayout
+                    android:id="@+id/notifyRows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/notifyRadiusLabel"
+                    style="@style/Text.SettingHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/settings_notify_radius" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/notifyRadius"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/radius10"
+                        style="@style/Button.Toggle"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="@string/settings_notifications" />
+                        android:paddingStart="0dp"
+                        android:paddingEnd="0dp"
+                        android:text="10 km" />
 
-                    <TextView
-                        style="@style/Chip.Glass"
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/radius25"
+                        style="@style/Button.Toggle"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="@string/explore_soon_badge"
-                        android:textColor="@color/accent" />
-                </LinearLayout>
+                        android:layout_weight="1"
+                        android:paddingStart="0dp"
+                        android:paddingEnd="0dp"
+                        android:text="25 km" />
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/swNotifyRecord"
-                    style="@style/Switch.Setting"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/radius50"
+                        style="@style/Button.Toggle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:paddingStart="0dp"
+                        android:paddingEnd="0dp"
+                        android:text="50 km" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/radius100"
+                        style="@style/Button.Toggle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:paddingStart="0dp"
+                        android:paddingEnd="0dp"
+                        android:text="100 km" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnNotifyTest"
+                    style="@style/Button.Glass.Small"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/settings_notify_record" />
-
-                <TextView
-                    style="@style/Text.SettingHint"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/settings_notify_record_hint" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/swNotifyFriends"
-                    style="@style/Switch.Setting"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/settings_notify_friends" />
-
-                <TextView
-                    style="@style/Text.SettingHint"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/settings_notify_friends_hint" />
+                    android:layout_marginTop="14dp"
+                    android:text="@string/settings_notify_test" />
             </LinearLayout>
 
             <!-- Classifiche (predisposta) -->

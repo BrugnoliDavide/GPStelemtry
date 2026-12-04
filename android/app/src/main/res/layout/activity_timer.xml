@@ -57,6 +57,13 @@
             android:src="@drawable/ic_landscape" />
     </LinearLayout>
 
+    <!-- Avviso GPS disattivato -->
+    <com.gpstelemetry.app.GpsOffBanner
+        android:id="@+id/gpsBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" />
+
     <com.gpstelemetry.app.SectorBarView
         android:id="@+id/tmSectors"
         android:layout_width="match_parent"

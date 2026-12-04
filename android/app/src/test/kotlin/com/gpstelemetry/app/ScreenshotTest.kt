@@ -75,6 +75,7 @@ class ScreenshotTest {
     @Before
     fun seed() {
         Settings.setTutorialDone(ctx, true) // le schermate principali, non il tutorial
+        Gps.override = true // posizione accesa: niente avviso GPS, tranne nei test dedicati
         track = Track(
             id = "demo", name = "Circuito Demo", type = TrackType.CIRCULAR, tolerance = 20.0,
             createdAt = 1, start = gate(0.0), finish = null,
@@ -211,6 +212,39 @@ class ScreenshotTest {
     }
 
     /* ------------------------------- Test -------------------------------- */
+
+    /* ---------------------------- GPS spento ----------------------------- */
+
+    @Test
+    fun gpsOffMain() {
+        Gps.override = false
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        val banner = a.findViewById<GpsOffBanner>(R.id.gpsBanner)
+        assertTrue(banner.visibility == View.VISIBLE)
+        shot(a, "47_gps_off_main")
+        // Riaccesa la posizione, l'avviso sparisce.
+        Gps.override = true
+        banner.refresh(animate = false)
+        assertTrue(banner.visibility == View.GONE)
+    }
+
+    @Test
+    fun gpsOffTimerPortrait() {
+        Gps.override = false
+        val a = timer()
+        a.inject("IDLE", 0, null)
+        shot(a, "48_gps_off_timer")
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-xxhdpi")
+    fun gpsOffTimerLandscape() {
+        Gps.override = false
+        val a = timer()
+        a.inject("IDLE", 0, null)
+        shot(a, "49_gps_off_timer_land")
+    }
 
     @Test
     fun mainDark() {
@@ -394,6 +428,38 @@ class ScreenshotTest {
         a.window.decorView.layout(0, 0, w, h)
         scroll.scrollTo(0, a.findViewById<View>(R.id.unitsGroup).let { (it.parent as View).top } - 40)
         shot(a, "16_profile_settings")
+    }
+
+    /** Profilo fatto scorrere fino alla sezione Notifiche. */
+    private fun notificationsShot(name: String) {
+        seedCommunity()
+        val a = Robolectric.buildActivity(ProfileActivity::class.java).setup().get()
+        idle()
+        val rows = a.findViewById<View>(R.id.notifyRows)
+        var scroll: View = rows
+        while (scroll !is android.widget.ScrollView) scroll = scroll.parent as View
+        val w = a.resources.displayMetrics.widthPixels
+        val h = a.resources.displayMetrics.heightPixels
+        a.window.decorView.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        a.window.decorView.layout(0, 0, w, h)
+        var top = 0
+        var v: View = rows.parent as View
+        while (v !== scroll) { top += v.top; v = v.parent as View }
+        scroll.scrollTo(0, top - 40)
+        shot(a, name)
+    }
+
+    @Test
+    fun profileNotifications() {
+        shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        Settings.setNotify(ctx, com.gpstelemetry.core.Feed.Type.FRIEND_RECORD, false)
+        notificationsShot("50_profile_notifications")
+    }
+
+    @Test
+    fun profileNotificationsBlocked() {
+        shadowOf(ctx).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        notificationsShot("51_profile_notifications_blocked")
     }
 
     @Test

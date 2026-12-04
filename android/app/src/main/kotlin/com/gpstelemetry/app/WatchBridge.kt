@@ -26,7 +26,7 @@ class WatchBridge(private val ctx: Context, private val sessionId: String, priva
     private var lastSent = 0L
 
     /** Apre la dashboard sull'orologio e invia il primo stato. */
-    fun open(engine: TimingEngine, benchmark: Sectors.Benchmark?) {
+    fun open(engine: TimingEngine, benchmark: () -> Sectors.Benchmark?, gpsOff: () -> Boolean) {
         refreshNodes { ids ->
             if (ids.isEmpty()) return@refreshNodes
             val helper = RemoteActivityHelper(app, io)
@@ -35,17 +35,24 @@ class WatchBridge(private val ctx: Context, private val sessionId: String, priva
                 .setData(Uri.parse(WatchLink.DASHBOARD_URI))
             // Se l'app non è installata sull'orologio la richiesta fallisce: si ignora.
             ids.forEach { id -> runCatching { helper.startRemoteActivity(intent, id) } }
-            update(engine, benchmark, null, force = true)
+            update(engine, benchmark(), null, force = true, gpsOff = gpsOff())
         }
     }
 
     /** Stato aggiornato: inviato al massimo una volta al secondo, subito se [force]. */
-    fun update(engine: TimingEngine, benchmark: Sectors.Benchmark?, speedMs: Float?, force: Boolean = false, stopped: Boolean = false) {
+    fun update(
+        engine: TimingEngine,
+        benchmark: Sectors.Benchmark?,
+        speedMs: Float?,
+        force: Boolean = false,
+        stopped: Boolean = false,
+        gpsOff: Boolean = false,
+    ) {
         val now = System.currentTimeMillis()
         if (!force && now - lastSent < 1000) return
         lastSent = now
         val speed = speedMs?.let { Units.speedValue(it * 3.6) }
-        val live = WatchLink.snapshot(sessionId, track, engine, benchmark, speed, Units.speedUnit, now, stopped)
+        val live = WatchLink.snapshot(sessionId, track, engine, benchmark, speed, Units.speedUnit, now, stopped, gpsOff)
         send(WatchLink.encode(live))
     }
 

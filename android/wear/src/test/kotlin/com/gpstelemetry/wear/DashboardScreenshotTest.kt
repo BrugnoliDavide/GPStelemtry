@@ -45,13 +45,14 @@ class DashboardScreenshotTest {
         delta: Long? = null,
         mark: Mark? = null,
         neutral: Boolean = false,
+        gpsOff: Boolean = false,
         speed: Double? = 0.0,
     ) = WatchLink.Live(
         sessionId = "s1", track = "Autodromo del Mugello", phase = phase, sentAt = 0,
         elapsedMs = elapsed, ticking = false, sectors = sectors, current = current,
         inSectorMs = 21_000, sectorAvgMs = 34_000, lastLabel = label, lastDeltaMs = delta,
         lastMark = mark, bestLapMs = 112_840, speed = speed, speedUnit = "km/h",
-        neutral = neutral, offTrack = false,
+        neutral = neutral, offTrack = false, gpsOff = gpsOff,
     )
 
     private fun withHr(bpm: Int?) {
@@ -106,6 +107,14 @@ class DashboardScreenshotTest {
             current = 2, label = "GIRO", delta = -880, mark = Mark.BEST, speed = null))
         assertEquals("NUOVO RECORD", a.findViewById<TextView>(R.id.tvStatus).text)
         assertEquals("Giro  −0.88", a.findViewById<TextView>(R.id.tvDelta).text)
+    }
+
+    @Test
+    fun gpsDelTelefonoSpento() {
+        val a = shoot("w6-gps-spento", live(WatchLink.Phase.RUNNING, 64_200, listOf(Mark.BETTER, null, null),
+            current = 1, label = "S1", delta = -420, mark = Mark.BETTER, speed = null, gpsOff = true))
+        assertEquals("GPS SPENTO", a.findViewById<TextView>(R.id.tvStatus).text)
+        assertEquals(View.VISIBLE, a.findViewById<TextView>(R.id.tvHint).visibility)
     }
 
     /** Disegna l'activity e maschera il cerchio del quadrante. */

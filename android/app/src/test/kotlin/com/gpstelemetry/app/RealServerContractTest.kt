@@ -62,6 +62,14 @@ class RealServerContractTest {
         assertFalse(taken.available)
         assertTrue(taken.suggestions.isNotEmpty())
 
+        // Notizie: il primo controllo dà solo l'orologio del server.
+        val allTypes = com.gpstelemetry.core.Feed.Type.entries.toSet()
+        fun feed(who: UserAccount, since: Long, friends: List<Friend>) = await<com.gpstelemetry.core.Feed.Page> {
+            api.feed(who, com.gpstelemetry.core.Feed.Request(since, friends, 45.0, 9.0, 25, allTypes), it)
+        }
+        val first = feed(bruno, 0, emptyList())
+        assertTrue(first.items.isEmpty() && first.now > 0)
+
         // Tracciato con una neutralizzazione: settori S1, S2, [N], S3.
         val g = { lat: Double -> Gate(lat, 9.0, 0.0, 20.0) }
         val track = Track(
@@ -111,6 +119,13 @@ class RealServerContractTest {
         assertEquals("anna$tag", fb.friends[0].friend.nickname)
         assertEquals(-1000L, fb.friends[0].gapMs)
         assertEquals(2, fb.me!!.rank)
+
+        // Bruno segue Anna: il suo tracciato e il suo record (non anche "in zona").
+        val news = feed(bruno, first.now, listOf(Friend(anna.userId, "anna$tag")))
+        assertEquals(listOf("FRIEND_TRACK", "FRIEND_RECORD"), news.items.map { it.type.name })
+        assertEquals("anna$tag", news.items[1].nickname)
+        assertEquals(30_000L, news.items[1].timeMs)
+        assertTrue(feed(bruno, news.now, listOf(Friend(anna.userId, "anna$tag"))).items.isEmpty())
 
         // Profilo privato e foto.
         assertEquals(ProfileVisibility.PRIVATE, await<UserAccount> { api.updateProfile(anna, ProfileVisibility.PRIVATE, it) }.visibility)

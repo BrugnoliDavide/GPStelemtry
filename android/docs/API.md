@@ -331,9 +331,40 @@ Nell'app:
 I giri da inviare restano in coda sul telefono finché il server non li
 accetta.
 
+### Notizie per le notifiche
+
+Niente servizi push esterni: il telefono (`FeedWorker`) chiede al server
+le novità circa ogni 15 minuti e mostra una notifica per ciascuna.
+
+`POST /users/me/feed` 🔒, corpo:
+
+```json
+{ "since": 1800000000000, "friends": ["userId", "…"], "lat": 45.0, "lon": 9.0,
+  "radiusKm": 25, "types": ["RECORD_BEATEN", "NEARBY_TRACK", "FRIEND_TRACK", "FRIEND_RECORD"] }
+```
+
+Risposta: `{ "now": <orologio del server>, "items": [ … ] }`, in ordine di
+tempo. Ogni notizia: `id` (per non ripeterla), `type`, `driver`
+`{ "userId", "nickname" }` (assente se il pilota è privato), `track`
+`{ "id", "name" }`, `timeMs` (record), `distanceM` (in zona), `at`.
+
+| Tipo | Quando | Notifica |
+|---|---|---|
+| `RECORD_BEATEN` | Un pilota della stessa categoria che era dietro di te ti supera | «NICK ha superato il tuo record» |
+| `NEARBY_TRACK` | Nuovo tracciato entro `radiusKm` (1–200, predefinito 25) dalla posizione; non i tuoi, non quelli degli amici già segnalati | «È stato pubblicato un nuovo tracciato in zona» · «Controlla in app» |
+| `FRIEND_TRACK` | Un amico pubblica un tracciato | «NICK ha pubblicato un nuovo tracciato» |
+| `FRIEND_RECORD` | Un amico migliora il suo record su un tracciato | «NICK ha fatto un nuovo record su TRACCIATO» |
+
+`since` è il `now` della risposta precedente: `0` al primo controllo dà
+solo l'orologio, senza notizie arretrate; dopo una lunga assenza si
+recuperano al massimo 3 giorni. Al massimo 50 notizie per tipo. I nuovi
+record e i sorpassi stanno nella tabella `eventi` (30 giorni); i tracciati
+nuovi si leggono da `tracciati.pubblicato_il`.
+
 ### Non ancora implementato
 
 - Gli amici salvati sul server (`/users/me/friends`): per scelta la lista
   resta sul telefono, vedi «Amici».
-- L'invio delle notifiche push. I token dei dispositivi vengono comunque
-  salvati.
+- L'invio delle notifiche push (Firebase): le notifiche arrivano con il
+  controllo periodico del telefono, vedi «Notizie per le notifiche». I token
+  dei dispositivi vengono comunque salvati.

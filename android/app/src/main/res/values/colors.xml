@@ -41,6 +41,10 @@
     <!-- Stato / editor -->
     <color name="ok">#00B04F</color>
     <color name="warn">#E08A00</color>
+    <color name="accent_soft">#24FF6A00</color>
+    <color name="on_warn">#000000</color>
+    <color name="warn_glass">#1FE08A00</color>
+    <color name="warn_stroke">#66E08A00</color>
     <!-- Neutralizzazioni (settori in cui il tempo non scorre) -->
     <color name="neutral">#F2C200</color>
     <color name="on_neutral">#000000</color>

@@ -466,6 +466,13 @@ class TimerActivity : AppCompatActivity(), RecordingService.Listener {
     /* ------------------------------ Comandi ------------------------------ */
 
     private fun onStartPressed() {
+        if (!Gps.enabled(this)) {
+            // Senza posizione il cronometro non partirebbe mai: si chiede di accenderla.
+            findViewById<GpsOffBanner>(R.id.gpsBanner)?.nudge()
+            Toast.makeText(this, R.string.gps_off_start, Toast.LENGTH_SHORT).show()
+            Gps.requestEnable(this)
+            return
+        }
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         if (fine) {

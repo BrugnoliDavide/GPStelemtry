@@ -57,6 +57,18 @@ class MainActivity : AppCompatActivity() {
             (fragment(item.itemId) as? TabFragment)?.scrollToTop()
         }
         showTab(nav.selectedItemId)
+        openRequestedTab(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRequestedTab(intent)
+    }
+
+    /** Apertura da una notifica (es. nuovi tracciati in zona → Esplora). */
+    private fun openRequestedTab(i: Intent?) {
+        if (i?.getStringExtra(EXTRA_TAB) == TAB_EXPLORE) selectTab(R.id.nav_explore)
+        i?.removeExtra(EXTRA_TAB)
     }
 
     private var askedPermissions = false
@@ -109,6 +121,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val EXTRA_TAB = "tab"
+        const val TAB_EXPLORE = "explore"
+
         fun safeName(s: String): String =
             s.replace(Regex("[^\\w \\-\\u00C0-\\u017F]+"), "").trim()
                 .replace(Regex("\\s+"), "_")

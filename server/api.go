@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -102,6 +103,7 @@ func (a *App) Routes() *http.ServeMux {
 	m.HandleFunc("POST /v1/users/me/devices", a.requireAuth(a.addDevice))
 	m.HandleFunc("DELETE /v1/users/me/laps", a.requireAuth(a.deleteMyLaps))
 	m.HandleFunc("GET /v1/users/me/records", a.requireAuth(a.myRecords))
+	m.HandleFunc("POST /v1/users/me/feed", a.requireAuth(a.feed))
 	m.HandleFunc("GET /v1/avatars/{name}", a.getAvatar)
 	m.HandleFunc("GET /v1/drivers", a.searchDrivers)
 	m.HandleFunc("GET /v1/drivers/{nickname}", a.findDriver)
@@ -617,6 +619,53 @@ func (a *App) myRecords(w http.ResponseWriter, r *http.Request, me *Pilot) {
 		return
 	}
 	writeJSON(w, 200, recs)
+}
+
+// feed: notizie per le notifiche del telefono (record superati, tracciati
+// in zona e degli amici, record degli amici). Il telefono la chiede da sé
+// ogni ~15 minuti passando l'orologio del server ricevuto l'ultima volta.
+func (a *App) feed(w http.ResponseWriter, r *http.Request, me *Pilot) {
+	var b struct {
+		Since    int64    `json:"since"`
+		Friends  []string `json:"friends"`
+		Lat      *float64 `json:"lat"`
+		Lon      *float64 `json:"lon"`
+		RadiusKm float64  `json:"radiusKm"`
+		Types    []string `json:"types"`
+	}
+	if err := decode(r, maxSmallBody, &b); err != nil {
+		fail(w, err)
+		return
+	}
+	if len(b.Friends) > MaxFriends {
+		fail(w, bad("too_many_friends", fmt.Sprintf("Al massimo %d amici per richiesta", MaxFriends)))
+		return
+	}
+	if (b.Lat == nil) != (b.Lon == nil) || (b.Lat != nil && (math.Abs(*b.Lat) > 90 || math.Abs(*b.Lon) > 180)) {
+		fail(w, bad("invalid_position", "Posizione non valida"))
+		return
+	}
+	q := FeedQuery{Since: b.Since, Friends: b.Friends, Lat: b.Lat, Lon: b.Lon,
+		RadiusKm: math.Max(1, math.Min(200, b.RadiusKm)), Types: map[string]bool{}}
+	if b.RadiusKm == 0 {
+		q.RadiusKm = 25
+	}
+	for _, t := range b.Types {
+		switch t {
+		case FeedRecordBeaten, FeedNearbyTrack, FeedFriendTrack, FeedFriendRecord:
+			q.Types[t] = true
+		default:
+			fail(w, bad("invalid_type", "Tipo di notizia sconosciuto: "+t))
+			return
+		}
+	}
+	now := a.now()
+	items, err := Feed(a.db.read, me.ID, q, now)
+	if err != nil {
+		internal(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"now": now, "items": items})
 }
 
 /* ------------------------------ Tracciati ----------------------------- */

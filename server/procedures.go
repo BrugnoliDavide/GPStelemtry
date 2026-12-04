@@ -352,6 +352,9 @@ func SubmitLap(tx *sql.Tx, t *TrackRow, pilotID int64, category string, vehicle 
 		if err != nil {
 			return nil, err
 		}
+		if err := recordEvents(tx, t.ID, pilotID, category, total, hasRecord, curTotal, now); err != nil {
+			return nil, err
+		}
 	}
 	if !t.OverTen && !duplicate {
 		var s [10]any
@@ -921,4 +924,218 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+/* ------------------------- Notifiche (eventi) ------------------------- */
+
+// Durata di conservazione degli eventi e massimo di sorpassi per giro.
+const (
+	eventRetentionMs = 30 * 24 * 3600 * 1000
+	maxOvertakes     = 50
+	// Dopo una lunga assenza si recupera al massimo questo periodo.
+	feedMaxBacklogMs = 3 * 24 * 3600 * 1000
+	feedLimit        = 50
+)
+
+// recordEvents registra il nuovo record di [pilotID] e i piloti della stessa
+// categoria che ha appena superato: prima erano davanti o pari (o lui non
+// aveva tempi), ora sono dietro.
+func recordEvents(tx *sql.Tx, trackID, pilotID int64, category string, total int64, hadRecord bool, oldTotal, now int64) error {
+	if _, err := tx.Exec(`INSERT INTO eventi (tipo, attore_id, tracciato_id, tempo, creato_il) VALUES ('RECORD', ?, ?, ?, ?)`,
+		pilotID, trackID, total, now); err != nil {
+		return err
+	}
+	q := `INSERT INTO eventi (tipo, attore_id, destinatario_id, tracciato_id, tempo, creato_il)
+		SELECT 'SORPASSO', ?, pilota_id, ?, ?, ? FROM risultati
+		WHERE tracciato_id = ? AND categoria = ? AND pilota_id != ? AND tempo_totale > ?`
+	args := []any{pilotID, trackID, total, now, trackID, category, pilotID, total}
+	if hadRecord {
+		q += ` AND tempo_totale <= ?`
+		args = append(args, oldTotal)
+	}
+	q += ` ORDER BY tempo_totale LIMIT ?`
+	args = append(args, maxOvertakes)
+	if _, err := tx.Exec(q, args...); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM eventi WHERE creato_il < ?`, now-eventRetentionMs)
+	return err
+}
+
+// Tipi di notizia del feed (i nomi sono quelli dell'app).
+const (
+	FeedRecordBeaten = "RECORD_BEATEN"
+	FeedNearbyTrack  = "NEARBY_TRACK"
+	FeedFriendTrack  = "FRIEND_TRACK"
+	FeedFriendRecord = "FRIEND_RECORD"
+)
+
+type FeedDriver struct {
+	UserID   string `json:"userId"`
+	Nickname string `json:"nickname"`
+}
+
+type FeedTrack struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type FeedItem struct {
+	ID        string      `json:"id"`
+	Type      string      `json:"type"`
+	Driver    *FeedDriver `json:"driver,omitempty"` // assente se il pilota è privato
+	Track     FeedTrack   `json:"track"`
+	TimeMs    *int64      `json:"timeMs,omitempty"`
+	DistanceM *float64    `json:"distanceM,omitempty"`
+	At        int64       `json:"at"`
+}
+
+type FeedQuery struct {
+	Since    int64
+	Friends  []string // userId degli amici (la lista vive sul telefono)
+	Lat, Lon *float64
+	RadiusKm float64
+	Types    map[string]bool
+}
+
+// PROCEDURA: notizie per le notifiche di [meID] dopo [q.Since] (orologio del
+// server). I piloti privati non compaiono mai per nome; i tracciati di autori
+// privati non compaiono.
+func Feed(db querier, meID int64, q FeedQuery, now int64) ([]FeedItem, error) {
+	out := []FeedItem{}
+	since := q.Since
+	if since <= 0 {
+		return out, nil // primo controllo: si parte da adesso
+	}
+	if since < now-feedMaxBacklogMs {
+		since = now - feedMaxBacklogMs
+	}
+	friends := []any{}
+	if q.Types[FeedFriendTrack] || q.Types[FeedFriendRecord] {
+		seen := map[string]bool{}
+		uids := []any{}
+		for _, u := range q.Friends {
+			if u = strings.TrimSpace(u); u != "" && !seen[u] && len(uids) < MaxFriends {
+				seen[u] = true
+				uids = append(uids, u)
+			}
+		}
+		if len(uids) > 0 {
+			rows, err := db.Query(`SELECT id FROM piloti WHERE visibilita = 'PUBLIC' AND id != ? AND uid IN (?`+
+				strings.Repeat(",?", len(uids)-1)+`)`, append([]any{meID}, uids...)...)
+			if err != nil {
+				return nil, err
+			}
+			for rows.Next() {
+				var id int64
+				if err := rows.Scan(&id); err != nil {
+					rows.Close()
+					return nil, err
+				}
+				friends = append(friends, id)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
+		}
+	}
+	in := func(n int) string { return "(?" + strings.Repeat(",?", n-1) + ")" }
+
+	// Eventi: sorpassi subiti e record degli amici.
+	scanEvents := func(typ, query string, args ...any) error {
+		rows, err := db.Query(query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id, tempo, at int64
+			var uid, nick, vis, tuid, tname string
+			if err := rows.Scan(&id, &uid, &nick, &vis, &tuid, &tname, &tempo, &at); err != nil {
+				return err
+			}
+			it := FeedItem{ID: fmt.Sprintf("e%d", id), Type: typ, Track: FeedTrack{tuid, tname}, TimeMs: ptr(tempo), At: at}
+			if vis == "PUBLIC" {
+				it.Driver = &FeedDriver{uid, nick}
+			}
+			out = append(out, it)
+		}
+		return rows.Err()
+	}
+	const evCols = `SELECT e.id, p.uid, p.nickname, p.visibilita, t.uid, t.nome, e.tempo, e.creato_il
+		FROM eventi e JOIN piloti p ON p.id = e.attore_id JOIN tracciati t ON t.id = e.tracciato_id
+		JOIN piloti a ON a.id = t.autore_id`
+	const visibleTrack = ` AND (a.visibilita = 'PUBLIC' OR t.autore_id = ?)`
+	if q.Types[FeedRecordBeaten] {
+		if err := scanEvents(FeedRecordBeaten, evCols+` WHERE e.destinatario_id = ? AND e.tipo = 'SORPASSO' AND e.creato_il > ?`+
+			visibleTrack+` ORDER BY e.creato_il LIMIT ?`, meID, since, meID, feedLimit); err != nil {
+			return nil, err
+		}
+	}
+	if q.Types[FeedFriendRecord] && len(friends) > 0 {
+		args := append(append([]any{}, friends...), since, meID, feedLimit)
+		if err := scanEvents(FeedFriendRecord, evCols+` WHERE e.tipo = 'RECORD' AND e.attore_id IN `+in(len(friends))+
+			` AND e.creato_il > ?`+visibleTrack+` ORDER BY e.creato_il LIMIT ?`, args...); err != nil {
+			return nil, err
+		}
+	}
+
+	// Tracciati pubblicati: degli amici e in zona (senza doppioni).
+	const trCols = `SELECT t.uid, t.nome, t.lat, t.lon, t.pubblicato_il, p.uid, p.nickname
+		FROM tracciati t JOIN piloti p ON p.id = t.autore_id`
+	friendTracks := map[string]bool{}
+	scanTracks := func(typ string, within func(lat, lon float64) (float64, bool), query string, args ...any) error {
+		rows, err := db.Query(query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var tuid, tname, puid, nick string
+			var lat, lon float64
+			var at int64
+			if err := rows.Scan(&tuid, &tname, &lat, &lon, &at, &puid, &nick); err != nil {
+				return err
+			}
+			it := FeedItem{ID: "t" + tuid, Type: typ, Driver: &FeedDriver{puid, nick}, Track: FeedTrack{tuid, tname}, At: at}
+			if within != nil {
+				d, ok := within(lat, lon)
+				if !ok || friendTracks[tuid] {
+					continue
+				}
+				it.DistanceM = ptr(math.Round(d))
+			} else {
+				friendTracks[tuid] = true
+			}
+			out = append(out, it)
+		}
+		return rows.Err()
+	}
+	if q.Types[FeedFriendTrack] && len(friends) > 0 {
+		args := append(append([]any{}, friends...), since, feedLimit)
+		if err := scanTracks(FeedFriendTrack, nil, trCols+` WHERE t.autore_id IN `+in(len(friends))+
+			` AND p.visibilita = 'PUBLIC' AND t.pubblicato_il > ? ORDER BY t.pubblicato_il LIMIT ?`, args...); err != nil {
+			return nil, err
+		}
+	}
+	if q.Types[FeedNearbyTrack] && q.Lat != nil && q.Lon != nil {
+		lat, lon, r := *q.Lat, *q.Lon, q.RadiusKm
+		dLat := r / 111.32
+		dLon := 180.0
+		if c := math.Cos(lat * math.Pi / 180); c > 0.01 {
+			dLon = math.Min(180, r/(111.32*c))
+		}
+		within := func(tlat, tlon float64) (float64, bool) {
+			d := distanceM(lat, lon, tlat, tlon)
+			return d, d <= r*1000
+		}
+		if err := scanTracks(FeedNearbyTrack, within, trCols+` WHERE t.lat BETWEEN ? AND ? AND t.lon BETWEEN ? AND ?
+			AND t.pubblicato_il > ? AND t.autore_id != ? AND p.visibilita = 'PUBLIC' ORDER BY t.pubblicato_il LIMIT ?`,
+			lat-dLat, lat+dLat, lon-dLon, lon+dLon, since, meID, feedLimit); err != nil {
+			return nil, err
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].At < out[j].At })
+	return out, nil
 }

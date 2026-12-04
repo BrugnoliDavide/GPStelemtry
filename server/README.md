@@ -75,7 +75,8 @@ SQLite non ha procedure memorizzate. Al loro posto ci sono:
 | `PersonalRecords` | Per ogni record del pilota, posizione e distacco calcolati come conteggi sull'indice: costo logaritmico. |
 | `FindDriver` | Profilo pubblico dal nickname, per aggiungere un amico. I profili privati non si trovano. |
 | `FriendTimes` | Tempi degli amici su un tracciato: gli id arrivano dal telefono e vengono confrontati con la classifica, con posizione e distacco da me. |
-| `SubmitLap` | Salva il giro solo se migliora il record. È idempotente: lo stesso giro inviato due volte restituisce lo stesso `lapId`. |
+| `SubmitLap` | Salva il giro solo se migliora il record. È idempotente: lo stesso giro inviato due volte restituisce lo stesso `lapId`. Con un nuovo record scrive gli `eventi` (record e piloti superati, al massimo 50). |
+| `Feed` | Notizie per le notifiche del telefono: sorpassi e record degli amici dalla tabella `eventi` (indici per destinatario e per autore, tenuta 30 giorni), tracciati nuovi degli amici e in zona da `tracciati_recenti`/`tracciati_posizione`. |
 
 ## Compilare (sul PC)
 

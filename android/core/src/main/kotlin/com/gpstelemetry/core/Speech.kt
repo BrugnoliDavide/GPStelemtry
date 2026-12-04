@@ -81,6 +81,8 @@ object Speech {
     const val START = "Via, tempo partito."
     const val NEUTRAL_ENTER = "Neutralizzazione, tempo fermo."
     const val NEUTRAL_EXIT = "Fine neutralizzazione, tempo ripartito."
+    const val GPS_OFF = "Attenzione, GPS disattivato."
+    const val GPS_ON = "GPS riattivato."
 
     /** Esempio per la prova della voce nelle impostazioni. */
     val SAMPLE: String get() = sector(3, "Polledrara", 73_000, Sectors.Stat(78_000, 80_000, 4))

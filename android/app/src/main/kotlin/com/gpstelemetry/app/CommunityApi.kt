@@ -1,6 +1,7 @@
 package com.gpstelemetry.app
 
 import com.gpstelemetry.core.DriverProfile
+import com.gpstelemetry.core.Feed
 import com.gpstelemetry.core.Friend
 import com.gpstelemetry.core.FriendsBoard
 import com.gpstelemetry.core.LapSubmission
@@ -102,6 +103,13 @@ interface CommunityApi {
      */
     fun friendsTimes(publishedId: String, friends: List<Friend>, me: UserAccount?, callback: (Result<FriendsBoard>) -> Unit)
 
+    /**
+     * Notizie per le notifiche dopo [request.since] (orologio del server; 0
+     * al primo controllo = nessuna notizia arretrata). Chiamata in background
+     * circa ogni 15 minuti da [FeedWorker].
+     */
+    fun feed(account: UserAccount, request: Feed.Request, callback: (Result<Feed.Page>) -> Unit)
+
     /* ----------------------- Dati e account (predisposti) ---------------- */
 
     /** Elimina tutti i giri dell'utente da tutte le classifiche; restituisce quanti. */
@@ -162,5 +170,6 @@ object Community {
             TrackStore.saveSession(app, it)
         }
         LapQueue.clear(app)
+        FeedState.reset(app) // l'orologio delle notizie è quello del server precedente
     }
 }
