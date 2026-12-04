@@ -14,4 +14,6 @@
     <color name="pill">#33FFFFFF</color>
     <color name="ring_pending">#2EFFFFFF</color>
     <color name="ring_progress">#D9FFFFFF</color>
+    <color name="chip">#1F2633</color>
+    <color name="accent">#38BDF8</color>
 </resources>

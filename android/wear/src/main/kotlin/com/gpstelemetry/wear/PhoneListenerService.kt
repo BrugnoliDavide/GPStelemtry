@@ -7,12 +7,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import com.google.android.gms.wearable.DataEvent
+import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import com.gpstelemetry.core.WatchLink
+import com.gpstelemetry.core.WatchSync
 
 /**
- * Riceve dal telefono lo stato del cronometro (anche con l'app chiusa).
+ * Riceve dal telefono lo stato del cronometro (anche con l'app chiusa),
+ * i tracciati e le impostazioni per l'uso senza telefono e la conferma dei
+ * giri consegnati.
  * Di norma il telefono apre già la dashboard; se all'avvio di una nuova
  * sessione la dashboard non compare, la apre questo servizio e, se il
  * sistema non lo consente, mostra una notifica a tutto schermo che la apre.
@@ -30,8 +35,26 @@ class PhoneListenerService : WearableListenerService() {
         }
     }
 
+    /** Tracciati e impostazioni dal telefono (anche ad app chiusa). */
+    override fun onDataChanged(events: DataEventBuffer) {
+        var changed = false
+        events.forEach { e ->
+            when (e.type) {
+                DataEvent.TYPE_CHANGED -> PhoneSync.apply(this, e.dataItem).also { changed = true }
+                DataEvent.TYPE_DELETED -> PhoneSync.deleted(this, e.dataItem.uri).also { changed = true }
+            }
+        }
+        if (changed) PhoneSync.refreshTile(this)
+    }
+
     override fun onMessageReceived(event: MessageEvent) {
+        if (event.path == WatchSync.PATH_SESSION_ACK) {
+            PhoneSync.acked(this, String(event.data, Charsets.UTF_8))
+            return
+        }
         if (event.path != WatchLink.PATH_LIVE) return
+        // Cronometro dell'orologio in corso: ha la precedenza sullo schermo.
+        if (StandaloneService.running) return
         val live = WatchLink.decode(event.data) ?: return
         LiveStore.update(live)
         if (!live.active) {

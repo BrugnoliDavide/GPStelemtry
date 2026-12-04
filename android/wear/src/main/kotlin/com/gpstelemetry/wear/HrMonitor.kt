@@ -13,6 +13,7 @@ import androidx.health.services.client.data.DataPointContainer
 import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DeltaDataType
 import com.google.android.gms.wearable.Wearable
+import com.gpstelemetry.core.HrSample
 import com.gpstelemetry.core.WatchLink
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.math.roundToInt
@@ -34,10 +35,14 @@ object HrMonitor {
     private var nodeIds: List<String> = emptyList()
     private var lastSentT = 0L
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
+    /** Ogni misura con il suo istante (per il cronometro dell'orologio). */
+    private val sampleListeners = CopyOnWriteArraySet<(HrSample) -> Unit>()
     private val main = Handler(Looper.getMainLooper())
 
     fun addListener(l: () -> Unit) = listeners.add(l)
     fun removeListener(l: () -> Unit) = listeners.remove(l)
+    fun addSampleListener(l: (HrSample) -> Unit) = sampleListeners.add(l)
+    fun removeSampleListener(l: (HrSample) -> Unit) = sampleListeners.remove(l)
 
     fun hasPermission(ctx: Context) =
         ctx.checkSelfPermission(Manifest.permission.BODY_SENSORS) == PackageManager.PERMISSION_GRANTED
@@ -49,6 +54,8 @@ object HrMonitor {
             val v = data.getData(DataType.HEART_RATE_BPM).lastOrNull()?.value?.roundToInt() ?: return
             if (v <= 0) return
             bpm = v
+            val sample = HrSample(System.currentTimeMillis(), v)
+            sampleListeners.forEach { it(sample) }
             main.post { listeners.forEach { it() } }
             sendToPhone(v)
         }

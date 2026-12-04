@@ -47,11 +47,13 @@ object TrackStore {
     fun saveTrack(ctx: Context, track: Track) {
         val all = listTracks(ctx).filter { it.id != track.id } + track
         writeTracks(ctx, all)
+        WatchTracks.refresh(ctx, track.id) // se è sull'orologio, si aggiorna anche lì
     }
 
     @Synchronized
     fun deleteTrack(ctx: Context, id: String) {
         writeTracks(ctx, listTracks(ctx).filter { it.id != id })
+        if (WatchTracks.isOnWatch(ctx, id)) WatchTracks.remove(ctx, id)
     }
 
     private fun writeTracks(ctx: Context, tracks: List<Track>) {

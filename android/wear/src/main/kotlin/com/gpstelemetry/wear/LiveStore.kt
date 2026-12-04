@@ -18,13 +18,17 @@ object LiveStore {
         private set
     @Volatile var receivedAt: Long = 0L
         private set
+    /** L'ultimo stato viene dal cronometro dell'orologio, non dal telefono. */
+    @Volatile var local: Boolean = false
+        private set
     /** Vero mentre la dashboard è in primo piano. */
     @Volatile var dashboardVisible = false
 
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private val main = Handler(Looper.getMainLooper())
 
-    fun update(l: WatchLink.Live, now: Long = SystemClock.elapsedRealtime()) {
+    fun update(l: WatchLink.Live, now: Long = SystemClock.elapsedRealtime(), local: Boolean = false) {
+        this.local = local
         live = l
         receivedAt = now
         main.post { listeners.forEach { it() } }
@@ -34,6 +38,7 @@ object LiveStore {
     internal fun clear() {
         live = null
         receivedAt = 0L
+        local = false
     }
 
     fun addListener(l: () -> Unit) = listeners.add(l)

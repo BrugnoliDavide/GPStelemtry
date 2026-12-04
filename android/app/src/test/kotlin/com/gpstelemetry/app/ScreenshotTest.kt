@@ -457,6 +457,21 @@ class ScreenshotTest {
     }
 
     @Test
+    fun watchTracks() {
+        seedCommunity()
+        val tracks = TrackStore.listTracks(ctx)
+        assertTrue(tracks.isNotEmpty())
+        WatchTracks.send(ctx, tracks.first())
+        assertTrue(WatchTracks.isOnWatch(ctx, tracks.first().id))
+        val a = Robolectric.buildActivity(WatchTracksActivity::class.java).setup().get()
+        idle()
+        shot(a, "52_watch_tracks")
+        // Tolto dall'orologio: l'interruttore si spegne e il telefono lo dimentica.
+        WatchTracks.remove(ctx, tracks.first().id)
+        assertTrue(!WatchTracks.isOnWatch(ctx, tracks.first().id))
+    }
+
+    @Test
     fun profileNotificationsBlocked() {
         shadowOf(ctx).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         notificationsShot("51_profile_notifications_blocked")

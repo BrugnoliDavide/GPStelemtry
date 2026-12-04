@@ -121,4 +121,23 @@
             android:textSize="11sp"
             android:visibility="gone" />
     </LinearLayout>
+
+    <!-- Solo per il cronometro dell'orologio: STOP durante il giro, CHIUDI dopo. -->
+    <TextView
+        android:id="@+id/btnStop"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_stop"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.08"
+        android:minWidth="64dp"
+        android:gravity="center"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="5dp"
+        android:text="@string/dash_stop"
+        android:textColor="@color/text_primary"
+        android:textSize="11sp"
+        android:visibility="gone" />
 </FrameLayout>

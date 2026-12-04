@@ -13,8 +13,8 @@ android {
         applicationId = "com.gpstelemetry"
         minSdk = 30 // Wear OS 3 (Galaxy Watch 4 e successivi, Pixel Watch, ...)
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {
@@ -51,6 +51,12 @@ dependencies {
     implementation("com.google.guava:guava:31.1-android")
     // Data Layer: invio dei campioni al telefono
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
+    // Cronometro senza telefono: GPS dell'orologio, invio dei giri con
+    // nuovi tentativi, riquadro (tile) per partire con un tocco.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("androidx.wear.tiles:tiles:1.4.1")
+    implementation("androidx.wear.protolayout:protolayout:1.2.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")

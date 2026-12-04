@@ -30,4 +30,34 @@
     <string name="dash_gps_off_hint">Riattiva la posizione sul telefono</string>
     <string name="dash_phone_lost">Telefono non raggiungibile</string>
     <string name="dash_hr_tap">♥ attiva</string>
+
+    <!-- Uso senza telefono -->
+    <string name="home_tracks">Tracciati</string>
+    <string name="home_empty">Nessun tracciato sull\'orologio.\nDal telefono: Profilo → Smartwatch → Tracciati sull\'orologio.</string>
+    <string name="home_laps">Ultimi giri</string>
+    <string name="home_hr">Battito</string>
+    <string name="home_sync_phone">Al telefono</string>
+    <string name="home_sync_waiting">In attesa del telefono</string>
+    <string name="home_pick_tile">Scegli il tracciato del riquadro</string>
+    <string name="track_circular">Circuito</string>
+    <string name="track_open">Punto-punto</string>
+    <string name="track_splits">%1$d parziali</string>
+    <string name="track_best">Record %1$s</string>
+    <string name="track_no_best">Nessun tempo</string>
+    <string name="track_start">AVVIA</string>
+    <string name="track_tile">Nel riquadro</string>
+    <string name="track_tile_set">✓ Nel riquadro</string>
+    <string name="track_board">In classifica</string>
+    <string name="start_need_location">Serve il permesso della posizione</string>
+    <string name="start_location_off">Attiva la posizione sull\'orologio</string>
+    <string name="start_phone_busy">Cronometro già in corso sul telefono</string>
+    <string name="standalone_channel">Cronometro sull\'orologio</string>
+    <string name="standalone_running">Cronometro in corso</string>
+    <string name="dash_stop">STOP</string>
+    <string name="dash_close">CHIUDI</string>
+    <string name="dash_no_gps_hint">Nessun segnale GPS</string>
+    <string name="tile_label">Cronometro</string>
+    <string name="tile_desc">Avvia il cronometro sul tracciato scelto</string>
+    <string name="tile_none">Manda un tracciato dal telefono</string>
+    <string name="tile_change">cambia</string>
 </resources>

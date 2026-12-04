@@ -10,7 +10,7 @@ per la registrazione della **frequenza cardiaca** durante l'attività.
 |---|---|
 | `core` | Libreria Kotlin pura condivisa: modelli, geodesia, **motore di cronometraggio**, GPX, JSON. Compilabile e testata su JVM (`./gradlew :core:test`). |
 | `app` | App telefono (minSdk 26): mappe OSM (osmdroid), editor tracciati, cronometro con servizio in foreground, sessioni ed esportazioni. |
-| `wear` | App orologio (minSdk 30 / Wear OS 3): dashboard del cronometro che si apre da sola quando parte una sessione sul telefono, e battito (Health Services) inviato al telefono via Data Layer. |
+| `wear` | App orologio (minSdk 30 / Wear OS 3): dashboard del cronometro che si apre da sola quando parte una sessione sul telefono, battito (Health Services) inviato al telefono via Data Layer, e cronometro senza telefono sui tracciati mandati dal telefono (anche dal riquadro). |
 
 ## Funzionalità (app telefono)
 
@@ -221,7 +221,36 @@ sull'orologio**.
 Il battito (1 Hz) arriva al telefono sul percorso `/gpstelemetry/hr`, viene
 associato alla sessione in corso e compare nella schermata cronometro e nel
 GPX esportato (`<gpxtpx:hr>`). La dashboard lo misura da sola; senza
-sessione si può misurare dalla schermata iniziale (**Avvia cuore**).
+sessione si può misurare dalla schermata iniziale (**Battito**).
+
+### Cronometro sull'orologio, senza telefono
+
+Da Profilo → Smartwatch → **Tracciati sull'orologio** si mandano
+all'orologio i tracciati personali (un interruttore per tracciato). Ogni
+tracciato è un elemento del Data Layer (`/gpstelemetry/tracks/<id>`, JSON
+di `core/WatchSync.kt` con i record per i colori dei settori): arriva anche
+se l'orologio si collega più tardi, e si aggiorna da solo quando il
+tracciato cambia o ci sono record nuovi. Con i tracciati va
+`/gpstelemetry/config` (account, server, veicolo, unità).
+
+Sull'orologio l'app elenca i tracciati: **AVVIA** fa partire il cronometro
+con GPS e battito dell'orologio (`StandaloneService`, stesso `TimingEngine`
+del telefono, stessa dashboard con il pulsante STOP, vibrazione a partenza,
+parziali e arrivo). Il riquadro (tile) **Cronometro** mostra il tracciato
+scelto e un pulsante AVVIA che parte con un tocco ("cambia" per sceglierne
+un altro).
+
+A fine giro, due strade in parallelo:
+1. l'orologio consegna il giro al telefono (`/gpstelemetry/sessions/<id>`);
+   il telefono lo salva tra le sessioni come "… · Orologio" e risponde
+   (`/gpstelemetry/session-ack`);
+2. sui tracciati in classifica l'orologio lo invia anche direttamente al
+   server (Wi-Fi, LTE o rete del telefono), riprovando con WorkManager.
+
+Il telefono invia il giro se l'orologio non l'ha già fatto. Non ci sono
+doppioni: il giro ha lo stesso id sui due dispositivi e il server
+riconosce lo stesso giro (stesso tempo, istante e categoria) restituendo
+lo stesso risultato, senza contarlo due volte né mandare due notifiche.
 
 Nota: su orologi Samsung il sensore è esposto tramite Health Services, lo
 stesso usato dall'app; non serve alcuna integrazione Samsung specifica.
@@ -258,7 +287,8 @@ stessa chiave (in debug lo sono automaticamente sulla stessa macchina).
 
 - Telefono: posizione precisa (GPS), notifiche (Android 13+), servizio in
   foreground di tipo localizzazione.
-- Orologio: sensori corporei (frequenza cardiaca).
+- Orologio: sensori corporei (frequenza cardiaca), posizione precisa e
+  servizio in foreground (cronometro senza telefono), notifiche.
 
 ## Importazione in Insta360 Studio
 

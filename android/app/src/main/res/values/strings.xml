@@ -113,6 +113,9 @@
     <string name="gps_off_start">Attiva il GPS per avviare il cronometro.</string>
     <string name="settings_watch">Smartwatch</string>
     <string name="settings_watch_dashboard">Dashboard sull’orologio</string>
+    <string name="settings_watch_tracks">Tracciati sull’orologio</string>
+    <string name="settings_watch_tracks_hint">Manda i tuoi tracciati allo smartwatch per cronometrare anche senza telefono</string>
+    <string name="settings_watch_tracks_count">%1$d sull’orologio · per cronometrare anche senza telefono</string>
     <string name="settings_watch_dashboard_hint">Con uno smartwatch Wear OS accoppiato e l’app GPS Telemetry installata, quando parte il cronometro si apre sull’orologio una dashboard con tempo, settori, distacco dal record, velocità e battito.</string>
     <string name="settings_voice_notes">Leggi le note del tracciato</string>
     <string name="settings_voice_notes_hint">Le note vocali messe nell’editor (es. “frena al cartello”) vengono lette quando passi dal loro punto.</string>
@@ -499,4 +502,21 @@
     <string name="import_open_editor">APRI EDITOR</string>
     <string name="import_failed">Impossibile importare il file: %1$s</string>
     <string name="import_too_big">File troppo grande (massimo 20 MB).</string>
+
+    <!-- Tracciati sull'orologio -->
+    <string name="watch_tracks_title">Sull’orologio</string>
+    <string name="watch_tracks_label">Tracciati personali</string>
+    <string name="watch_tracks_empty">Non hai ancora tracciati. Creane uno o importalo da Esplora, poi torna qui per mandarlo all’orologio.</string>
+    <string name="watch_tracks_on">Sull’orologio · %1$s</string>
+    <string name="watch_tracks_off">Tocca per mandarlo all’orologio</string>
+    <string name="watch_kind_circuit">Circuito</string>
+    <string name="watch_kind_open">Punto-punto</string>
+    <string name="watch_tracks_linked">in classifica</string>
+    <string name="watch_tracks_private">solo tuo</string>
+    <string name="watch_tracks_connected">Collegato a %1$s</string>
+    <string name="watch_tracks_offline">Orologio non collegato: i tracciati arriveranno quando si ricollega</string>
+    <string name="watch_tracks_how">Come funziona</string>
+    <string name="watch_tracks_how_text">Sull’orologio apri GPS Telemetry, scegli il tracciato e premi AVVIA: il cronometro usa il GPS e il battito dell’orologio, anche senza telefono. Puoi anche aggiungere il riquadro «Cronometro» e partire con un tocco.
+
+A fine giro il tempo arriva qui tra le sessioni, marcato «Orologio». Sui tracciati in classifica lo invia l’orologio stesso se ha internet (Wi-Fi o LTE) e lo invia anche il telefono appena lo riceve: il server lo conta una volta sola.</string>
 </resources>

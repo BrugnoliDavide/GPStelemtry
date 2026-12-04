@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Anteprima del riquadro nel selettore dei riquadri. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#000000" />
+            <size android:width="192dp" android:height="192dp" />
+        </shape>
+    </item>
+    <item android:width="64dp" android:height="64dp" android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="#00E676" />
+        </shape>
+    </item>
+    <item android:width="28dp" android:height="28dp" android:gravity="center" android:drawable="@drawable/ic_play_dark" />
+</layer-list>

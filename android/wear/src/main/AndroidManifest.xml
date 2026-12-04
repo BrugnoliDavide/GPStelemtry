@@ -9,15 +9,27 @@
     <!-- Avviso "cronometro avviato" se il sistema non lascia aprire la dashboard -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Cronometro sull'orologio senza telefono -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Invio diretto dei giri alla classifica (Wi-Fi, LTE o rete del telefono) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
-        <!-- L'app orologio funziona anche senza telefono accoppiato (misura
-             locale), ma i dati arrivano all'app telefono via Data Layer. -->
+        <!-- L'app orologio funziona anche senza telefono: cronometro con il
+             GPS dell'orologio sui tracciati mandati dal telefono. -->
         <meta-data
             android:name="com.google.android.wearable.standalone"
             android:value="true" />
@@ -34,6 +46,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Un tracciato: AVVIA (anche dal riquadro, con autostart). -->
+        <activity
+            android:name=".TrackActivity"
+            android:exported="true"
+            android:taskAffinity=".track"
+            android:excludeFromRecents="true" />
 
         <!-- Dashboard: la apre il telefono quando parte il cronometro
              (RemoteActivityHelper, gpstelemetry://dashboard). -->
@@ -63,7 +82,44 @@
                     android:host="*"
                     android:pathPrefix="/gpstelemetry/live"
                     android:scheme="wear" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/gpstelemetry/session-ack"
+                    android:scheme="wear" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/gpstelemetry/tracks"
+                    android:scheme="wear" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/gpstelemetry/config"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
+        <!-- Cronometro sull'orologio (GPS e battito dell'orologio). -->
+        <service
+            android:name=".StandaloneService"
+            android:exported="false"
+            android:foregroundServiceType="location|health" />
+
+        <!-- Riquadro: tracciato scelto e pulsante AVVIA. -->
+        <service
+            android:name=".TrackTileService"
+            android:description="@string/tile_desc"
+            android:exported="true"
+            android:icon="@drawable/ic_flag"
+            android:label="@string/tile_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/tile_preview" />
         </service>
     </application>
 </manifest>

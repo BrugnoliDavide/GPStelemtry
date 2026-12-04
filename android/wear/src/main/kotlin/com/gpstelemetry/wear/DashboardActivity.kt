@@ -17,7 +17,8 @@ import java.util.Locale
  * Dashboard sull'orologio durante un cronometraggio avviato sul telefono:
  * anello dei settori sul bordo, tempo grande, distacco dal record
  * dell'ultimo settore (o del giro all'arrivo), velocità e battito.
- * Si apre da sola quando parte il cronometro sul telefono.
+ * Si apre da sola quando parte il cronometro sul telefono; la usa anche il
+ * cronometro dell'orologio ([StandaloneService]), con il pulsante STOP.
  */
 class DashboardActivity : Activity() {
 
@@ -36,6 +37,7 @@ class DashboardActivity : Activity() {
     private lateinit var tvUnit: TextView
     private lateinit var tvHr: TextView
     private lateinit var tvHint: TextView
+    private lateinit var btnStop: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private val onLive: () -> Unit = { render() }
@@ -61,6 +63,11 @@ class DashboardActivity : Activity() {
         tvUnit = findViewById(R.id.tvUnit)
         tvHr = findViewById(R.id.tvHr)
         tvHint = findViewById(R.id.tvHint)
+        btnStop = findViewById(R.id.btnStop)
+        // Cronometro dell'orologio: STOP interrompe il giro, CHIUDI torna ai tracciati.
+        btnStop.setOnClickListener {
+            if (StandaloneService.running) StandaloneService.stop(this) else finish()
+        }
         // Senza permesso dei sensori: un tocco sul battito lo chiede.
         tvHr.setOnClickListener {
             if (!HrMonitor.hasPermission(this)) requestPermissions(arrayOf(Manifest.permission.BODY_SENSORS), PERMISSION_REQUEST)
@@ -164,10 +171,13 @@ class DashboardActivity : Activity() {
         tvSpeed.text = l.speed?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
         tvUnit.text = l.speedUnit
 
-        val stale = LiveStore.stale(now)
+        btnStop.visibility = if (LiveStore.local) View.VISIBLE else View.GONE
+        btnStop.text = getString(if (l.active) R.string.dash_stop else R.string.dash_close)
+
+        val stale = !LiveStore.local && LiveStore.stale(now)
         tvHint.visibility = if (stale || gpsOff) View.VISIBLE else View.GONE
         if (stale) tvHint.text = getString(R.string.dash_phone_lost)
-        else if (gpsOff) tvHint.text = getString(R.string.dash_gps_off_hint)
+        else if (gpsOff) tvHint.text = getString(if (LiveStore.local) R.string.dash_no_gps_hint else R.string.dash_gps_off_hint)
 
         // Schermo acceso durante la sessione; a fine giro torna normale e il
         // sensore cardiaco si spegne dopo un minuto.

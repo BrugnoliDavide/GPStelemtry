@@ -107,6 +107,9 @@ class ProfileActivity : AppCompatActivity() {
             isChecked = Settings.watchDashboard(this@ProfileActivity)
             setOnCheckedChangeListener { _, c -> Settings.setWatchDashboard(this@ProfileActivity, c) }
         }
+        findViewById<View>(R.id.rowWatchTracks).setOnClickListener {
+            startActivity(android.content.Intent(this, WatchTracksActivity::class.java))
+        }
         setupDefaultVehicle()
         setupUpcomingSettings()
         setupNotifications()
@@ -379,6 +382,15 @@ class ProfileActivity : AppCompatActivity() {
         super.onResume()
         // Di ritorno dalle impostazioni di sistema le notifiche potrebbero essere state consentite.
         if (findViewById<View>(R.id.notifyRows) != null) refreshNotifyState()
+        val onWatch = WatchTracks.ids(this).size
+        findViewById<TextView>(R.id.tvWatchTracks)?.text =
+            if (onWatch == 0) getString(R.string.settings_watch_tracks_hint) else getString(R.string.settings_watch_tracks_count, onWatch)
+    }
+
+    override fun onPause() {
+        // Veicolo, invio automatico o account cambiati: l'orologio li usa per i suoi giri.
+        WatchTracks.pushConfig(this)
+        super.onPause()
     }
 
     private fun setupNotifications() {

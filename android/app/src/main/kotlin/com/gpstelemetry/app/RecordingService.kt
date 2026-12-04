@@ -375,6 +375,8 @@ class RecordingService : Service(), SensorEventListener, MessageClient.OnMessage
         listener?.onSessionSaved(finished)
         // Classifica della community (se il tracciato è collegato e l'invio automatico è attivo).
         if (finished) ResultPublisher.autoSubmit(this, sess.id)
+        // Record nuovi anche sull'orologio, se il tracciato è lì.
+        if (finished) WatchTracks.refresh(this, sess.trackId)
 
         teardown()
         stopForeground(STOP_FOREGROUND_REMOVE)

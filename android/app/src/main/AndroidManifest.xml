@@ -80,6 +80,24 @@
             android:label="@string/share_title"
             android:theme="@style/Theme.GpsTelemetry.NoActionBar" />
 
+        <!-- Giri cronometrati sull'orologio (anche ad app chiusa). -->
+        <service
+            android:name=".WatchSessionService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/gpstelemetry/sessions"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".WatchTracksActivity"
+            android:label="@string/watch_tracks_title"
+            android:theme="@style/Theme.GpsTelemetry.NoActionBar" />
+
         <service
             android:name=".RecordingService"
             android:exported="false"

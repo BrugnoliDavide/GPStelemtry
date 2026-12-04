@@ -17,6 +17,7 @@ class GpsApp : Application() {
         Community.connect(this)
         LapQueue.schedule(this) // giri rimasti da inviare
         FeedWorker.schedule(this) // notifiche della community
+        WatchTracks.pushConfig(this) // impostazioni per i giri fatti sull’orologio
     }
 }
 
